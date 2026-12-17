@@ -50,6 +50,62 @@ With cache, at step $t + 1$ per layer, only compute:
 | **Efficiency** | High computational cost and slower response times. | Faster and more efficient since the model remembers past work. |
 | **Handling Long Texts** | Struggles with long texts due to repeated calculations. | Perfect for long texts as it remembers past steps. |
 
+# Paged Attention
+
+PagedAttention in KV cache is similar to OS virtual paging: think of blocks as pages, tokens as bytes, and requests as processes. PagedAttention is the attention kernel that reads K and V through a block table. The part that hands out blocks is vLLM's KV cache manager.
+
+Before PagedAttention, request KV cache allocated space was sized for the longest the request might grow as we won’t know how long the sequence will grow.
+
+With it, each request now has its own block table that maps its logical blocks to physical blocks. Note that both blocks are of the same size (64 tokens by default on vLLM).
+
+![image.png](images/image%201.png)
+
+Similar to OS virtual addresses and pages, an OS needs virtual addresses for 4 problems:
+
+1. two programs want the same address;
+2. a bug in one program wrecks another;
+3. a program can't grow (internal fragmentation);
+4. free space breaks into gaps (external fragmentation).
+
+KV Caching faces problem (3) and (4) as well.
+
+So we have pages so that:
+
+1. **A request can grow.** It gets one more block each time it fills one, instead of a big piece reserved up front.
+    - This removes the slots held for tokens not made yet.
+    - It shrinks internal fragmentation to the last block, the one that's partly full: at most 63 empty slots per request.
+
+    ![image.png](images/image%202.png)
+
+2. KV cache memory can be split up into multiple pages to use up free memory even if there are no contiguous physical blocks of memory (solves external fragmentation).
+3. **Requests can share.** Two block tables can list the same physical block (prefix caching, see below).
+
+# Prefix caching
+
+Prefix caching builds on PagedAttention.
+
+Requests that start with the same prompt (e.g. system prompt) point at the same KV blocks, so that prompt is stored and computed once. It is hashed by taking `hash(parent_hash, this block's 64 tokens, extras)`:
+
+- The parent's hash already stands for every token before it. So the result is the same as hashing all the tokens so far, but each block hashes only its own 64.
+- The extras are the LoRA adapter, image hashes, `cache_salt` and prompt embeddings.
+
+These prefixes are modelled as a tree, whereby the nodes are the KV cache matrices while the edges are prompts.
+
+![image.png](images/image%203.png)
+
+**When a new request comes in:**
+
+1. Cut its prompt into full blocks and hash them in order.
+2. Look each hash up, and stop at the first miss.
+3. Start its block table with the blocks that matched; their ref counts go up.
+4. Give it new blocks for the rest. Each new block joins the dictionary once it is full, so later requests can share it.
+
+## Eviction
+
+While a request runs, its blocks have a ref count of 1 or more, so nothing can evict them. When ref count drops to 0, they are not evicted yet, but instead depend on the eviction policy (e.g. least recently used). It frees the request’s last blocks (i.e. starting from the leaf nodes) first, so that a shared prefix outlives the request’s own tails.
+
+![image.png](images/image%204.png)
+
 # References:
 
 1. [https://huggingface.co/blog/not-lain/kv-caching](https://huggingface.co/blog/not-lain/kv-caching)

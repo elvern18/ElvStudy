@@ -151,6 +151,11 @@ Each decoder token can attend to **all encoder tokens** (no causal mask on the e
 ### Training objective
 
 Still **autoregressive** on the target sequence:
+
+$$
+\sum_{t=1}^{T_{\mathrm{tgt}}} \log p(y_t | y_{<t}, X^{(\mathrm{src})})
+$$
+
 - The source sequence is fully consumed by the encoder
 - The decoder conditions on encoder outputs via cross-attention
 
