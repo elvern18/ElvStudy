@@ -108,3 +108,66 @@ This is typically done using a **KL divergence constraint**:
 $\mathbb{E}_{s \sim \pi_\theta} [D_{KL}(\pi_{\theta'}(\cdot|s) , \Vert , \pi_\theta(\cdot|s))] \leq \epsilon$
 
 By enforcing this constraint, you can safely take **multiple gradient steps on the same batch of data** before needing to sample new trajectories from the environment. This is the foundation for advanced, popular algorithms like PPO.
+
+# Extension
+
+## Optimal Metrics
+
+We need some metrics / function to measure how good our algorithm is.
+
+### Average value
+
+![image.png](images/image%208.png)
+
+There are different ways to select the distribution $d$:
+
+- Uniform (EQW)
+- Distribution only from state 0
+    - i.e. $d_0(s_0) = 1$, $d_0(s \neq s_0) = 0$ ⇒ $\bar{V_\pi} = V_\pi(s_0)$
+- Stationary distribution (Markov chain)
+    - i.e. $d_\pi^T P_\pi = d_\pi^T$
+
+### Average reward
+
+![image.png](images/image%209.png)
+
+which is also the same as the below:
+
+![image.png](images/image%2010.png)
+
+![image.png](images/image%2011.png)
+
+## Gradient of metrics / policy
+
+![image.png](images/image%2012.png)
+
+Proof:
+
+![image.png](images/image%2013.png)
+
+# REINFORCE
+
+REINFORCE is a Monte Carlo policy gradient algorithm.
+
+![image.png](images/image%2014.png)
+
+## Interpretation 1:
+
+When $\beta_t > 0$, the probability of choosing $(s_t, a_t)$ increases ⇒ $\pi(a_t | s_t, \theta_{t+1}) \geq \pi(a_t | s_t, \theta_t)$
+
+When $\beta_t < 0$, the probability of choosing $(s_t, a_t)$ decreases ⇒ $\pi(a_t | s_t, \theta_{t+1}) < \pi(a_t | s_t, \theta_t)$
+
+![image.png](images/image%2015.png)
+
+## Interpretation 2: Balance between exploration and exploitation
+
+![image.png](images/image%2016.png)
+
+Since $\beta_t$ is proportional to $q_t(s_t, a_t)$ and inversely proportional to $\pi(a_t | s_t, \theta_t)$:
+
+- if $q_t(s_t, a_t)$ is large ⇒ $\beta_t$ is larger ⇒ increases the value of $q_t(s_t, a_t)$ in the next step ⇒ exploitation on already stronger values
+- if $\pi(a_t | s_t, \theta_t)$ is small ⇒ $\beta_t$ is large ⇒ increases the value of $\pi(a_t | s_t, \theta_t)$ in the next step ⇒ increases chances of exploring it
+
+## Algorithm
+
+![image.png](images/image%2017.png)

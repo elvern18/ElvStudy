@@ -143,6 +143,14 @@ $y_i = r_i + \gamma \max_{a'} Q_{\phi'}(s'_i, a')$
 
 **Problem**: $\max_{a'} Q_{\phi'}(s', a')$ **overestimates** Q-values because the same noisy network both selects the best action and evaluates its value.
 
+- NN approximation adds noise: $Q^{\text{approx}}(s', \hat{a}) = Q^{\text{target}}(s', \hat{a}) + Y_{s'}^{\hat{a}}$
+- The $\max$ operator preferentially selects actions with positive noise (they win the max competition)
+- $E[\max_i X_i] \geq \max_i E[X_i]$
+- E.g. true Q-values for 3 actions in state $s$ are all exactly 5, but NN estimates are `[4.2, 5.8, 4.9]` and `max(estimates) = 5.8` ⇒ always an overestimate bias
+- More actions → worse overestimation
+
+![image.png](images/image%208.png)
+
 **Key decomposition**: $\max_{a'} Q_{\phi'}(s', a') = Q_{\phi'}(s', \arg\max_{a'} Q_{\phi'}(s', a'))$ — same network does both jobs.
 
 ![image.png](images/image%206.png)

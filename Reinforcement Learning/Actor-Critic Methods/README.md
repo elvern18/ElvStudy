@@ -194,7 +194,7 @@ If we maximize $\tilde{J}(\theta')$ with many gradient steps:
 
 Constrain how far $\theta'$ can drift from $\theta$:
 
-$\mathbb{E}{s \sim \pi\theta} \left[ D_{KL}(\pi_{\theta'}(\cdot | s) | \pi_\theta(\cdot | s)) \right] \leq \delta$
+$\mathbb{E}_{s \sim \pi_\theta} \left[ D_{KL}(\pi_{\theta'}(\cdot | s) | \pi_\theta(\cdot | s)) \right] \leq \delta$
 
 This is used heavily in TRPO and later in LLM preference optimization (RLHF).
 
@@ -312,7 +312,7 @@ Two problems:
 
 **Recall the Bellman equation for Q:**
 
-$Q^{π_θ}(s, a) = r(s, a) + γ 𝔼_{s' ~ p(·|s,a), ā' ~ π_θ(·|s')} [Q^{π_θ}(s', ā')]$
+$Q^{π_θ}(s, a) = r(s, a) + γ 𝔼_{s' \sim p(·|s,a), ā' \sim π_θ(·|s')} [Q^{π_θ}(s', ā')]$
 
 The next-state action $ā'$ is sampled from the **current** policy $π_θ$, not from the buffer. This is what makes it valid for off-policy data.
 
@@ -332,7 +332,7 @@ Sample batch ${s_i, a_i, r_i, s'_i}$ from buffer $R$. These transitions may be f
 
 For each sampled transition, compute the target:
 
-- Sample fresh action from current policy: $ā'_i ~ π_θ(·|s'_i)$
+- Sample fresh action from current policy: $ā'_i \sim π_θ(·|s'_i)$
 - Compute target: $y_i = r(s_i, a_i) + γQ̂^π_ϕ(s'_i, ā'_i)$
 
 Note: $s_i$ and $a_i$ are from the buffer (old policy), but $ā'_i$ is from the *current* policy. This is the critical fix — the bootstrap target uses the current policy's action at the next state.
@@ -345,7 +345,7 @@ $L(ϕ) = \frac1N * Σ_i ‖Q̂^π_ϕ(s_i, a_i) - y_i‖²$
 
 Now we also fix the policy gradient. Instead of using buffer actions, sample *new* actions from the current policy:
 
-- Sample: $a^π_i ~ π_θ(·|s_i)$
+- Sample: $a^π_i \sim π_θ(·|s_i)$
 
 Compute gradient:
 
@@ -395,3 +395,108 @@ The practical instantiation of this approach is SAC (Haarnoja et al., 2018), whi
 | Data efficiency | Lower | Much higher |
 | Stability | More stable, easier to tune | Harder to tune, less stable |
 | Best for | Simulation (cheap data), LLM RLHF | Real-world RL (expensive data) |
+
+# Extension
+
+Actor-critic methods are still policy gradient methods.
+
+Actor refers to policy update: the policies will be applied to take actions.
+
+Critic ⇒ policy evaluation or value estimation accordingly: criticizes the policy by evaluating it.
+
+Recall policy (stochastic) gradient method:
+
+![image.png](images/image%2010.png)
+
+10.2 that updates the $\theta_{t+1}$ is actor, while getting $q_t(s_t, a_t)$ is the critic.
+
+2 ways to get $q_t(s_t, a_t)$:
+
+- Monte Carlo policy gradient (REINFORCE)
+- Temporal-difference learning e.g. actor-critic
+
+## Algorithm (QAC)
+
+![image.png](images/image%2011.png)
+
+- Critic corresponds to “SARSA + value function approximation”
+- Actor corresponds to policy update algorithm
+- Algorithm is on-policy
+    - since the policy is stochastic, no need to use techniques like $\epsilon$-greedy
+
+## Advantage actor-critic (A2C)
+
+A2C is an extension of QAC.
+
+Property: policy gradient is invariant to an additional baseline:
+
+![image.png](images/image%2012.png)
+
+1. Validity
+
+    ![image.png](images/image%2013.png)
+
+2. Usefulness
+    - It can reduce the approximation variance when we sample to approximate the true gradient.
+
+    ![image.png](images/image%2014.png)
+
+    If we let $X(S, A)$ = the gradient, the true gradient is $E[X(S, A)]$. Since we need to use a stochastic sample $x$ to approximate $E[X]$, we would want the variance $\mathrm{var}(X)$ to be small. (E.g., if $\mathrm{var}(X)$ is close to 0, then any sample $x$ can accurately approximate $E[X]$.)
+
+    $E[X]$ is invariant to the baseline, but variance $\mathrm{var}(X)$ is not. Hence, we want to design a good baseline to minimise $\mathrm{var}(X)$. Setting $b=0$ is not guaranteed to be a good baseline, and instead, $b=v_\pi(s)$ is the best.
+
+    ### Proof:
+
+    ![image.png](images/image%2015.png)
+
+## Algorithm explained
+
+![image.png](images/image%2016.png)
+
+Hence, we use $v_\pi(s)$ as baseline, and we can compute the advantage of one action over the average action value $v_\pi(s)$. Intuitively, if advantage > 0, that action is better than the average action at state $s$.
+
+Using TD error, we only need a single neural network to represent $v_\pi(s)$, instead of having two networks to represent $v_\pi(s)$ and $q_t(s_t, a_t)$ each.
+
+![image.png](images/image%2017.png)
+
+A2C is on-policy, and $\pi(\theta_t)$ is stochastic, thus doesn't require $\epsilon$-greedy.
+
+Note that we can still rearrange the expression to have the balance between exploration and exploitation mentioned in the policy gradient notes:
+
+![image.png](images/image%2018.png)
+
+## Off-policy actor critic
+
+REINFORCE, QAC and A2C are all on-policy because action $A$ is sampled from $\pi$, and $\pi(\theta)$ is also the target policy to be improved.
+
+![image.png](images/image%2019.png)
+
+### Importance Sampling
+
+We want to use the distribution of one policy to estimate $E[X]$ based on another policy. The idea is simple: we just need to compute the `importance weight` of $x_i$.
+
+![image.png](images/image%2020.png)
+
+Note: it's precisely because we don’t know the expression of $p_0$, and sometimes we use a neural network to estimate $(p_0 | x)$, i.e. the probability distribution $p_0$.
+
+### Off-policy policy gradient theorem
+
+![image.png](images/image%2021.png)
+
+Two differences between on-policy and off-policy:
+
+1. $A$ is sampled from $\beta$ in off-policy, no longer from $\pi$
+2. Importance weight from importance sampling
+    1. $\pi(A | S, \theta)$ is $p_0$, $\beta(A | S)$ is $p_1$ ⇒ $\pi(A | S, \theta)$ ($p_0$) is the one we want to estimate, while the samples are generated from $\beta(A | S)$ ($p_1$)
+
+Proof:
+
+![image.png](images/image%2022.png)
+
+### Algorithm Description
+
+![image.png](images/image%2023.png)
+
+Algorithm:
+
+![image.png](images/image%2024.png)
