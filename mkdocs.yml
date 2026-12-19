@@ -37,6 +37,7 @@ theme:
     - navigation.instant
     - navigation.instant.progress
     - navigation.tracking
+    - navigation.tabs
     - navigation.top
     - navigation.indexes
     - toc.follow
@@ -73,7 +74,27 @@ extra_javascript:
   - javascripts/mathjax.js
   - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
-# Keep code, infra, and session-tracking files out of the published site.
+# Explicit site navigation: flagship project + curated study notes.
+nav:
+  - Inference Ladder: inference-ladder/README.md
+  - ElvStudy:
+      - README.md
+      - Disaggregation: Disaggregation/README.md
+      - Mini SGLang: Mini SGLang/README.md
+      - KV Caching: KV Caching/README.md
+      - Roofline: Roofline/README.md
+      - Quantization: Quantization/README.md
+      - Mixture of Experts: Mixture of Experts/README.md
+      - Transformer Architecture: Transformer Architecture/README.md
+      - LoRA: LoRA/README.md
+      - Reinforcement Learning:
+          - Q-Learning: Reinforcement Learning/Q-Learning/README.md
+          - Quick Reference: Reinforcement Learning/Quick Reference/README.md
+      - Research Papers:
+          - Antidistillation Sampling: Research Papers/Antidistillation Sampling/README.md
+          - Antidistillation Fingerprinting: Research Papers/Antidistillation Fingerprinting/README.md
+
+# Keep code, infra, session-tracking, and raw WIP notes out of the published site.
 # (Dotfiles like .venv/ and .github/ are ignored automatically.)
 exclude_docs: |
   bench/
@@ -82,8 +103,18 @@ exclude_docs: |
   reports/
   docs/
   *.py
+  *.zip
+  *:Zone.Identifier
   PROGRESS.md
   ROADMAP.md
   SETUP.md
   requirements*.txt
   mkdocs.yml
+  # Raw / WIP study notes (kept in GitHub, hidden from the published site)
+  Karpathy Lectures/
+  TPU/
+  Transformers/
+  Reinforcement Learning/Actor-Critic Methods/
+  Reinforcement Learning/Imitation Learning/
+  Reinforcement Learning/Offline RL/
+  Reinforcement Learning/Policy Gradient/
