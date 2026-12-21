@@ -76,7 +76,16 @@ extra_javascript:
 
 # Explicit site navigation: flagship project + curated study notes.
 nav:
-  - Inference Ladder: inference-ladder/README.md
+  - Inference Ladder:
+      - inference-ladder/README.md
+      - 1. Introduction: inference-ladder/01-introduction.md
+      - 2. Paged KV Cache: inference-ladder/02-paged-kv-cache.md
+      - 3. Continuous Batching & Chunked Prefill: inference-ladder/03-scheduling-and-packing.md
+      - 4. Prefix Caching: inference-ladder/04-prefix-caching.md
+      - 5. Triton Paged Attention: inference-ladder/05-triton-paged-attention.md
+      - 6. CUDA Graphs: inference-ladder/06-cuda-graphs.md
+      - 7. Overlap & torch.compile: inference-ladder/07-overlap-and-compile.md
+      - 8. HTTP Server & vLLM Race: inference-ladder/08-http-server-and-vllm-race.md
   - ElvStudy:
       - README.md
       - Disaggregation: Disaggregation/README.md
