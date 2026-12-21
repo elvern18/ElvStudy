@@ -6,3 +6,4 @@
 # Tip: prefix with DISABLE_MKDOCS_2_WARNING=true to silence same-dir's build nag.
 mkdocs-material>=9.5
 mkdocs-same-dir>=0.1.3
+mkdocs-glightbox>=0.4

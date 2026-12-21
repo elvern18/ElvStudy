@@ -51,6 +51,9 @@ plugins:
   # the root instead of moving them into docs/. Set DISABLE_MKDOCS_2_WARNING to
   # silence this plugin's promotional build-log nag (see CI workflow / README).
   - same-dir
+  - glightbox:
+      zoomable: true
+      draggable: true
 
 markdown_extensions:
   - admonition
