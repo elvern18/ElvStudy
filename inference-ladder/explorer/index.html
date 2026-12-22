@@ -57,12 +57,10 @@
     }
 
     .page-wrap {
-      max-width: 1500px;
+      width: 100%;
+      max-width: 2200px;
       margin: 0 auto;
-      padding: 14px 16px 40px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+      padding: 12px 18px 40px;
     }
 
     .card {
@@ -148,7 +146,7 @@
       white-space: nowrap;
     }
     .metric-pill {
-      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-family: 'Roboto Mono', ui-monospace, monospace;
       padding: 3px 8px;
       border-radius: 7px;
       font-size: 11.5px;
@@ -179,16 +177,16 @@
     }
     .flag-chip input { accent-color: var(--primary); margin: 0; cursor: pointer; }
 
-    /* Main 2-column Workspace */
+    /* Main 2-column Workspace: Left = Header + Visualisation (matching width!), Right = Full-Height Side Frame */
     .workspace {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 390px;
-      gap: 14px;
+      grid-template-columns: minmax(0, 1fr) 410px;
+      gap: 16px;
       align-items: start;
     }
-    @media (max-width: 1120px) {
+    @media (max-width: 1180px) {
       .workspace { grid-template-columns: 1fr; }
-      .side-panel { position: static !important; }
+      .side-panel { position: static !important; max-height: none !important; }
     }
 
     .main-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -243,15 +241,15 @@
     .dimmed { opacity: 0.17 !important; }
     .soft-ghost { opacity: 0.27 !important; }
 
-    /* Sticky Pattern-4 Right Panel */
+    /* Sticky Right Side Frame (full viewport height alongside Header + Visualisation) */
     .side-panel {
       position: sticky;
-      top: 152px;
-      padding: 14px;
+      top: 12px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
-      max-height: calc(100vh - 168px);
+      gap: 12px;
+      max-height: calc(100vh - 24px);
       overflow-y: auto;
     }
     .tab-bar {
@@ -286,9 +284,9 @@
       background: var(--code-bg);
       padding: 10px 11px;
       overflow-x: auto;
-      max-height: 295px;
+      max-height: 480px;
       overflow-y: auto;
-      font-size: 11.2px;
+      font-size: 11.5px;
       line-height: 1.55;
       white-space: pre;
     }
@@ -407,62 +405,62 @@
 <body>
   <div class="page-wrap">
 
-    <!-- Sticky Header & Controls -->
-    <header class="card topbar">
-      <div class="row">
-        <div class="group">
-          <a href="../" class="btn btn-sm" title="Return to ElvStudy Inference Ladder series">← ElvStudy</a>
-          <h1>inference-ladder · Interactive Engine Explorer</h1>
-          <a href="https://github.com/elvern18/inference-ladder" target="_blank" rel="noreferrer" class="btn btn-sm">GitHub Repo ↗</a>
-        </div>
-        <div class="group">
-          <span class="muted" style="font-size:11.5px;">RTX 4070 SUPER (Qwen3-0.6B BF16):</span>
-          <span id="m-tpot" class="metric-pill metric-good">4.80 ms/tok</span>
-          <span id="m-tput" class="metric-pill metric-blue">1,740.9 tok/s</span>
-          <span id="m-ttft" class="metric-pill metric-purple">warm 35.1 ms</span>
-          <button id="theme-btn" onclick="toggleTheme()" class="btn btn-sm" title="Toggle page light/dark chrome">☾</button>
-        </div>
-      </div>
-
-      <!-- Strict Single-Meaning Hardware Color Key + Lifecycle Filter -->
-      <div class="row divider-top">
-        <div class="group">
-          <span class="muted" style="font-size:11px;font-weight:600;">Hardware (arrow = source):</span>
-          <span class="pill" style="background:#dbeafe;border-color:#2563eb;color:#1d4ed8;">● User</span>
-          <span class="pill" style="background:#fee2e2;border-color:#dc2626;color:#b91c1c;">● Disk (Boot)</span>
-          <span class="pill" style="background:#fef3c7;border-color:#b45309;color:#92400e;">● CPU RAM</span>
-          <span class="pill" style="background:#d1fae5;border-color:#047857;color:#065f46;">● GPU VRAM (422 GB/s)</span>
-          <span class="pill" style="background:#ede9fe;border-color:#6d28d9;color:#5b21b6;">● GPU SRAM (~10+ TB/s)</span>
-        </div>
-        <div class="group" id="phase-bar"></div>
-      </div>
-
-      <!-- Live EngineConfig Optimization Toggles -->
-      <div class="row divider-top">
-        <div class="group">
-          <span class="muted" style="font-size:11.5px;font-weight:600;">Optimizations:</span>
-          <label class="flag-chip"><input type="checkbox" id="flag-triton" checked onchange="onFlagChange()" /><span>Triton Paged Attn</span></label>
-          <label class="flag-chip"><input type="checkbox" id="flag-prefix" checked onchange="onFlagChange()" /><span>Prefix Cache</span></label>
-          <label class="flag-chip"><input type="checkbox" id="flag-graphs" checked onchange="onFlagChange()" /><span>CUDA Graphs</span></label>
-          <label class="flag-chip"><input type="checkbox" id="flag-overlap" checked onchange="onFlagChange()" /><span>Overlap Loop</span></label>
-          <label class="flag-chip"><input type="checkbox" id="flag-compile" checked onchange="onFlagChange()" /><span>torch.compile</span></label>
-        </div>
-        <div class="group">
-          <span class="muted" style="font-size:11.5px;">Jump:</span>
-          <button onclick="scrollToBand('boot')" class="btn btn-sm">0. Boot</button>
-          <button onclick="scrollToBand('api')" class="btn btn-sm">1. Web Server</button>
-          <button onclick="scrollToBand('engine')" class="btn btn-sm">2. Engine &amp; Map</button>
-          <button onclick="scrollToBand('vram')" class="btn btn-sm">3. GPU VRAM</button>
-          <button onclick="scrollToBand('sram')" class="btn btn-sm">4. GPU SRAM</button>
-          <button onclick="document.getElementById('files-card').scrollIntoView({behavior:'smooth'})" class="btn btn-sm">All 19 Files</button>
-        </div>
-      </div>
-    </header>
-
-    <!-- Main 2-Column Workspace: Full Unfolded 2.5D Blueprint + Sticky Right Panel -->
+    <!-- 2-Column Frame: Left (Header + Full-Width Blueprint + Files + Footer) | Right (Full-Height Inspector Frame) -->
     <div class="workspace">
 
       <main class="main-col">
+
+        <!-- Sticky Header & Controls (exact same width as the Visualisation below!) -->
+        <header class="card topbar">
+          <div class="row">
+            <div class="group">
+              <a href="../" class="btn btn-sm" title="Return to ElvStudy Inference Ladder series">← ElvStudy</a>
+              <h1>inference-ladder · Interactive Engine Explorer</h1>
+              <a href="https://github.com/elvern18/inference-ladder" target="_blank" rel="noreferrer" class="btn btn-sm">GitHub Repo ↗</a>
+            </div>
+            <div class="group">
+              <span class="muted" style="font-size:11.5px;">RTX 4070 SUPER (Qwen3-0.6B BF16):</span>
+              <span id="m-tpot" class="metric-pill metric-good">4.80 ms/tok</span>
+              <span id="m-tput" class="metric-pill metric-blue">1,740.9 tok/s</span>
+              <span id="m-ttft" class="metric-pill metric-purple">warm 35.1 ms</span>
+              <button id="theme-btn" onclick="toggleTheme()" class="btn btn-sm" title="Toggle page light/dark chrome">☾</button>
+            </div>
+          </div>
+
+          <!-- Strict Single-Meaning Hardware Color Key + Lifecycle Filter -->
+          <div class="row divider-top">
+            <div class="group">
+              <span class="muted" style="font-size:11px;font-weight:600;">Hardware (arrow = source):</span>
+              <span class="pill" style="background:#dbeafe;border-color:#2563eb;color:#1d4ed8;">● User</span>
+              <span class="pill" style="background:#fee2e2;border-color:#dc2626;color:#b91c1c;">● Disk (Boot)</span>
+              <span class="pill" style="background:#fef3c7;border-color:#b45309;color:#92400e;">● CPU RAM</span>
+              <span class="pill" style="background:#d1fae5;border-color:#047857;color:#065f46;">● GPU VRAM (422 GB/s)</span>
+              <span class="pill" style="background:#ede9fe;border-color:#6d28d9;color:#5b21b6;">● GPU SRAM (~10+ TB/s)</span>
+            </div>
+            <div class="group" id="phase-bar"></div>
+          </div>
+
+          <!-- Live EngineConfig Optimization Toggles -->
+          <div class="row divider-top">
+            <div class="group">
+              <span class="muted" style="font-size:11.5px;font-weight:600;">Optimizations:</span>
+              <label class="flag-chip"><input type="checkbox" id="flag-triton" checked onchange="onFlagChange()" /><span>Triton Paged Attn</span></label>
+              <label class="flag-chip"><input type="checkbox" id="flag-prefix" checked onchange="onFlagChange()" /><span>Prefix Cache</span></label>
+              <label class="flag-chip"><input type="checkbox" id="flag-graphs" checked onchange="onFlagChange()" /><span>CUDA Graphs</span></label>
+              <label class="flag-chip"><input type="checkbox" id="flag-overlap" checked onchange="onFlagChange()" /><span>Overlap Loop</span></label>
+              <label class="flag-chip"><input type="checkbox" id="flag-compile" checked onchange="onFlagChange()" /><span>torch.compile</span></label>
+            </div>
+            <div class="group">
+              <span class="muted" style="font-size:11.5px;">Jump:</span>
+              <button onclick="scrollToBand('boot')" class="btn btn-sm">0. Boot</button>
+              <button onclick="scrollToBand('api')" class="btn btn-sm">1. Web Server</button>
+              <button onclick="scrollToBand('engine')" class="btn btn-sm">2. Engine &amp; Map</button>
+              <button onclick="scrollToBand('vram')" class="btn btn-sm">3. GPU VRAM</button>
+              <button onclick="scrollToBand('sram')" class="btn btn-sm">4. GPU SRAM</button>
+              <button onclick="document.getElementById('files-card').scrollIntoView({behavior:'smooth'})" class="btn btn-sm">All 19 Files</button>
+            </div>
+          </div>
+        </header>
 
         <section id="flat-section" class="card" style="overflow:hidden;">
           <div class="section-head">
@@ -1097,11 +1095,13 @@ function scrollToBand(bandKey) {
   scrollToSvgY(y);
 }
 function scrollToSvgY(svgY) {
+  if (svgY <= 30) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const wrap = document.getElementById('flat-wrap');
   const svg = document.getElementById('svg-flat');
+  const headerH = (document.querySelector('.topbar')?.offsetHeight || 130) + 26;
   const rect = wrap.getBoundingClientRect();
   const scale = svg.getBoundingClientRect().height / 2320;
-  window.scrollTo({ top: Math.max(0, window.scrollY + rect.top + svgY * scale - 165), behavior: 'smooth' });
+  window.scrollTo({ top: Math.max(0, window.scrollY + rect.top + svgY * scale - headerH), behavior: 'smooth' });
 }
 
 function focusFlatNode(nodeId) {
