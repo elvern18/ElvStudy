@@ -4,7 +4,7 @@ Building a paged LLM inference engine (`Qwen/Qwen3-0.6B`, BF16) from scratch in 
 
 - **Results:** `29.8 → 1,740.9 tok/s`, ~85% of vLLM `0.34.0`
 - **Code:** [github.com/elvern18/inference-ladder](https://github.com/elvern18/inference-ladder)
-- **Interactive Architecture Explorer:** [Explore the engine visually ↗](explorer.html){ target="_blank" } *(step through one prompt across CPU, PCIe, GPU VRAM & SRAM, hover any component, and toggle optimizations)*
+- **Interactive visualisation:** [elvern18.github.io/ElvStudy/inference-ladder/explorer/](https://elvern18.github.io/ElvStudy/inference-ladder/explorer/){ target="_blank" }
 - **Start reading:** [1. Introduction](01-introduction.md)
 
 ## Sections

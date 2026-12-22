@@ -52,7 +52,7 @@ In practice, the server splits cleanly into three zones across CPU and GPU:
 
 ![System architecture](images/01-system-architecture.png)
 
-*System architecture · [Open Interactive 2.5D Explorer ↗](explorer.html){ target="_blank" }*
+*System architecture · [Open Interactive 2.5D Explorer ↗](https://elvern18.github.io/ElvStudy/inference-ladder/explorer/){ target="_blank" }*
 
 From left to right,
 
