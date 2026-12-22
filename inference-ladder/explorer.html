@@ -1,0 +1,1784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>inference-ladder · Interactive Engine Explorer · ElvStudy</title>
+  <meta name="description" content="Interactive 2.5D Excalidraw-style architectural & execution blueprint of inference-ladder: trace one LLM prompt from HTTP across CPU, PCIe, GPU VRAM, and on-chip SRAM." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --card-muted: #f1f5f9;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #3f51b5;
+      --primary-fg: #ffffff;
+      --link: #2563eb;
+      --code-bg: #f8fafc;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    html.dark {
+      --bg: #0f1117;
+      --card: #171b24;
+      --card-muted: #1f2533;
+      --border: #2a3244;
+      --fg: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #6366f1;
+      --primary-fg: #ffffff;
+      --link: #60a5fa;
+      --code-bg: #0d1017;
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hand {
+      font-family: 'Patrick Hand', 'Virgil', 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Neue', cursive, sans-serif;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    }
+
+    .page-wrap {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 14px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Sticky Top Toolbar */
+    .topbar {
+      position: sticky;
+      top: 8px;
+      z-index: 30;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      backdrop-filter: blur(10px);
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .divider-top {
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .muted { color: var(--muted); }
+
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .btn:hover { background: var(--card-muted); }
+    .btn-sm { padding: 3px 8px; font-size: 11.5px; border-radius: 7px; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 600;
+    }
+    .btn-primary:hover { opacity: 0.92; background: var(--primary); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .metric-pill {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card-muted);
+    }
+    .metric-good { border-color: rgba(5, 150, 105, 0.35); background: rgba(16, 185, 129, 0.12); color: #047857; }
+    html.dark .metric-good { color: #6ee7b7; }
+    .metric-warn { border-color: rgba(220, 38, 38, 0.4); background: rgba(239, 68, 68, 0.14); color: #b91c1c; }
+    html.dark .metric-warn { color: #fca5a5; }
+    .metric-blue { border-color: rgba(37, 99, 235, 0.32); background: rgba(59, 130, 246, 0.11); color: #1d4ed8; }
+    html.dark .metric-blue { color: #93c5fd; }
+    .metric-purple { border-color: rgba(109, 40, 217, 0.32); background: rgba(139, 92, 246, 0.11); color: #6d28d9; }
+    html.dark .metric-purple { color: #c4b5fd; }
+
+    .flag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 11.5px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .flag-chip input { accent-color: var(--primary); margin: 0; cursor: pointer; }
+
+    /* Main 2-column Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 1fr; }
+      .side-panel { position: static !important; }
+    }
+
+    .main-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+    .section-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .narration {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card-muted);
+      font-size: 12.5px;
+    }
+
+    /* White Excalidraw Paper Sketchboard (always crisp light ink-on-paper) */
+    .paper-bg {
+      background-color: #fdfdfb;
+      background-image: radial-gradient(#e5e3db 1px, transparent 1px);
+      background-size: 20px 20px;
+      overflow-x: auto;
+      user-select: none;
+    }
+    .paper-bg svg { display: block; width: 100%; height: auto; min-width: 720px; }
+
+    /* Floating Boxless Excalidraw Edge Captions */
+    .edge-halo {
+      paint-order: stroke fill;
+      stroke: #fdfdfb;
+      stroke-width: 7px;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .edge-halo-sel {
+      paint-order: stroke fill;
+      stroke: #fef08a;
+      stroke-width: 8px;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+
+    @keyframes dashFlow { to { stroke-dashoffset: -28; } }
+    .edge-flow { stroke-dasharray: 8 6; animation: dashFlow 0.85s linear infinite; }
+
+    .node-hit, .edge-hit { cursor: pointer; transition: opacity 0.15s ease, filter 0.15s ease; }
+    .node-hit:hover { filter: drop-shadow(0 3px 6px rgba(30, 30, 30, 0.15)); }
+    .dimmed { opacity: 0.17 !important; }
+    .soft-ghost { opacity: 0.27 !important; }
+
+    /* Sticky Pattern-4 Right Panel */
+    .side-panel {
+      position: sticky;
+      top: 152px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      max-height: calc(100vh - 168px);
+      overflow-y: auto;
+    }
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--card-muted);
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 5px 8px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--fg);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .code-box {
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      padding: 10px 11px;
+      overflow-x: auto;
+      max-height: 295px;
+      overflow-y: auto;
+      font-size: 11.2px;
+      line-height: 1.55;
+      white-space: pre;
+    }
+    .code-hl {
+      background: rgba(250, 204, 21, 0.22);
+      display: block;
+      margin: 0 -11px;
+      padding: 0 11px;
+      border-left: 3px solid #eab308;
+    }
+    .step-list {
+      padding: 10px 11px;
+      border-radius: 9px;
+      background: var(--card-muted);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .step-num {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: var(--primary-fg);
+      font-size: 10.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    /* Floating Simple-English Bullet-Flow Hover Popup */
+    #hover-tip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      width: 296px;
+      border-radius: 12px;
+      border: 2px solid #1e1e1e;
+      background: #fffef5;
+      color: #1e1e1e;
+      padding: 10px 12px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+      font-size: 12px;
+      display: none;
+    }
+    #hover-tip.visible { display: block; }
+    .tip-title { font-size: 15px; font-weight: 700; line-height: 1.2; }
+    .tip-bullets { margin-top: 7px; display: flex; flex-direction: column; gap: 5px; }
+    .tip-row { display: flex; align-items: flex-start; gap: 6px; line-height: 1.38; }
+
+    /* 19-File Coverage Accordion & Personal Note */
+    .files-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+      padding: 12px 14px;
+    }
+    .file-card {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .file-card:hover { background: var(--card-muted); border-color: var(--primary); }
+
+    .feedback-note {
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-left: 4px solid var(--primary);
+    }
+
+    .step-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--fg);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .step-dot.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .kbd {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+
+    <!-- Sticky Header & Controls -->
+    <header class="card topbar">
+      <div class="row">
+        <div class="group">
+          <a href="./" class="btn btn-sm" title="Return to ElvStudy Inference Ladder series">← ElvStudy</a>
+          <h1>inference-ladder · Interactive Engine Explorer</h1>
+          <a href="https://github.com/elvern18/inference-ladder" target="_blank" rel="noreferrer" class="btn btn-sm">GitHub Repo ↗</a>
+        </div>
+        <div class="group">
+          <span class="muted" style="font-size:11.5px;">RTX 4070 SUPER (Qwen3-0.6B BF16):</span>
+          <span id="m-tpot" class="metric-pill metric-good">4.80 ms/tok</span>
+          <span id="m-tput" class="metric-pill metric-blue">1,740.9 tok/s</span>
+          <span id="m-ttft" class="metric-pill metric-purple">warm 35.1 ms</span>
+          <button id="theme-btn" onclick="toggleTheme()" class="btn btn-sm" title="Toggle page light/dark chrome">☾</button>
+        </div>
+      </div>
+
+      <!-- Strict Single-Meaning Hardware Color Key + Lifecycle Filter -->
+      <div class="row divider-top">
+        <div class="group">
+          <span class="muted" style="font-size:11px;font-weight:600;">Hardware Color (arrows inherit their source!):</span>
+          <span class="pill" style="background:#dbeafe;border-color:#2563eb;color:#1d4ed8;">● User</span>
+          <span class="pill" style="background:#fee2e2;border-color:#dc2626;color:#b91c1c;">● Disk (Boot)</span>
+          <span class="pill" style="background:#fef3c7;border-color:#b45309;color:#92400e;">● CPU RAM</span>
+          <span class="pill" style="background:#d1fae5;border-color:#047857;color:#065f46;">● GPU VRAM (422 GB/s)</span>
+          <span class="pill" style="background:#ede9fe;border-color:#6d28d9;color:#5b21b6;">● GPU SRAM (~10+ TB/s)</span>
+        </div>
+        <div class="group" id="phase-bar"></div>
+      </div>
+
+      <!-- Live EngineConfig Optimization Toggles -->
+      <div class="row divider-top">
+        <div class="group">
+          <span class="muted" style="font-size:11.5px;font-weight:600;">Toggle Engine Optimizations:</span>
+          <label class="flag-chip"><input type="checkbox" id="flag-triton" checked onchange="onFlagChange()" /><span>Triton Paged Attn</span></label>
+          <label class="flag-chip"><input type="checkbox" id="flag-prefix" checked onchange="onFlagChange()" /><span>Prefix Cache</span></label>
+          <label class="flag-chip"><input type="checkbox" id="flag-graphs" checked onchange="onFlagChange()" /><span>CUDA Graphs</span></label>
+          <label class="flag-chip"><input type="checkbox" id="flag-overlap" checked onchange="onFlagChange()" /><span>Overlap Loop</span></label>
+          <label class="flag-chip"><input type="checkbox" id="flag-compile" checked onchange="onFlagChange()" /><span>torch.compile</span></label>
+        </div>
+        <div class="group">
+          <span class="muted" style="font-size:11.5px;">Jump to band:</span>
+          <button onclick="scrollToBand('boot')" class="btn btn-sm">0. Boot</button>
+          <button onclick="scrollToBand('api')" class="btn btn-sm">1. Web Server</button>
+          <button onclick="scrollToBand('engine')" class="btn btn-sm">2. Engine &amp; Map</button>
+          <button onclick="scrollToBand('vram')" class="btn btn-sm">3. GPU VRAM</button>
+          <button onclick="scrollToBand('sram')" class="btn btn-sm">4. GPU SRAM</button>
+          <button onclick="document.getElementById('files-card').scrollIntoView({behavior:'smooth'})" class="btn btn-sm">All 19 Files</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace: Option Z (L0 Map + Unfolded 2.5D Scroll) + Sticky Pattern-4 Right Panel -->
+    <div class="workspace">
+
+      <main class="main-col">
+
+        <!-- PART 1: 1-Screen L0 2.5D Overview Map (Starts on Guided Step ①!) -->
+        <section id="l0-section" class="card" style="overflow:hidden;">
+          <div class="section-head">
+            <div class="group" id="guided-controls"></div>
+            <div class="group">
+              <div class="group" id="guided-dots"></div>
+              <button id="btn-2d-toggle" onclick="toggleFlat2D()" class="btn btn-sm">▭ Flatten to 2D</button>
+            </div>
+          </div>
+          <div id="l0-narration" class="narration"></div>
+          <div class="paper-bg">
+            <svg id="svg-l0" viewBox="0 0 1020 558" role="img" aria-label="High-level 2.5D hardware overview of inference-ladder"></svg>
+          </div>
+        </section>
+
+        <!-- PART 2: Continuous Flat-Out 2.5D Blueprint (All Hardware Tiers, Classes & Hot-Path L3 Kernels Unfolded!) -->
+        <section id="flat-section" class="card" style="overflow:hidden;">
+          <div class="section-head">
+            <div>
+              <strong style="font-size:14px;">Full Engine Unfolded End-to-End (Scroll Down ↓)</strong>
+              <div class="muted" style="font-size:12px;">Every hardware tier, stateful class memory shelf, and hot-path kernel laid out in one unbroken 2.5D blueprint — hover anything for simple English + live code on the right.</div>
+            </div>
+            <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="btn btn-sm">↑ Back to Big Picture</button>
+          </div>
+          <div id="flat-wrap" class="paper-bg">
+            <svg id="svg-flat" viewBox="0 0 1020 2320" role="img" aria-label="Full unfolded 2.5D execution blueprint of inference-ladder across Disk, CPU RAM, PCIe, GPU VRAM, and GPU SRAM"></svg>
+          </div>
+        </section>
+
+        <!-- PART 3: Complete 19-File Coverage Directory (Click any file to jump & pin its node!) -->
+        <section id="files-card" class="card" style="overflow:hidden;">
+          <div class="section-head">
+            <div>
+              <strong style="font-size:13.5px;">Complete Codebase Map — All 19 Python Modules (2,337 Lines)</strong>
+              <span class="muted" style="font-size:11.5px;margin-left:6px;">Click any file to jump straight to where it lives in the blueprint above</span>
+            </div>
+            <a href="https://github.com/elvern18/inference-ladder/tree/main/inference_ladder" target="_blank" rel="noreferrer" class="btn btn-sm">Browse folder on GitHub ↗</a>
+          </div>
+          <div id="files-grid" class="files-grid"></div>
+        </section>
+
+        <!-- Personal Note & Feedback Invitation (D18) -->
+        <footer class="card feedback-note">
+          <div style="max-width:740px;">
+            <div style="font-size:13.5px;font-weight:500;">
+              Displaying rich information of systems, architecture and computation steps under the hood in a clear, coherent and intuitive way has been something I've been working on.
+            </div>
+            <div class="muted" style="font-size:12.5px;margin-top:4px;">
+              Any feedback is appreciated!
+            </div>
+          </div>
+          <div class="group">
+            <a href="https://github.com/elvern18/inference-ladder/issues" target="_blank" rel="noreferrer" class="btn">Share Feedback on GitHub ↗</a>
+            <a href="./01-introduction/" class="btn btn-primary">Read Section 1 Write-Up →</a>
+          </div>
+        </footer>
+
+      </main>
+
+      <!-- Sticky Pattern-4 Side Panel (Vertical Hierarchy + Smart Inside Flow / Real Code Tabs) -->
+      <aside class="card side-panel" aria-live="polite">
+        <div class="row" style="padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <div class="group" style="min-width:0;">
+            <strong id="panel-title" style="font-size:14px;">Under the Hood</strong>
+            <span id="pin-badge" class="pill" style="font-weight:500;">Live on hover</span>
+          </div>
+          <div class="group">
+            <button id="btn-copy-link" onclick="copyDeepLink()" class="btn btn-sm" style="display:none;" title="Copy direct URL to this node">Link</button>
+            <button id="btn-unpin" onclick="unpin()" class="btn btn-sm" style="display:none;">Unpin ✕</button>
+          </div>
+        </div>
+        <div id="right-panel-body" style="display:flex;flex-direction:column;gap:11px;"></div>
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- Global Floating 3-Bullet Simple-English Flow Popup (Zero Code!) -->
+  <div id="hover-tip">
+    <div id="tip-title" class="hand tip-title"></div>
+    <div id="tip-bullets" class="tip-bullets"></div>
+  </div>
+
+<script>
+const GITHUB_BASE = 'https://github.com/elvern18/inference-ladder/blob/main/inference_ladder/';
+
+/* ============================================================================
+ * 1. STRICT SINGLE-MEANING HARDWARE COLOR SYSTEM (D15 + D16)
+ *    Hardware-Tinted Nodes + Source-Colored Directed Edges!
+ * ========================================================================== */
+const HW = {
+  client: { name: 'User',          stroke: '#2563eb', slab: '#eff6ff', side: '#bfdbfe', tint: '#dbeafe', text: '#1d4ed8' },
+  disk:   { name: 'Disk (Startup)',stroke: '#dc2626', slab: '#fef2f2', side: '#fecaca', tint: '#fee2e2', text: '#b91c1c' },
+  cpu:    { name: 'CPU RAM',       stroke: '#b45309', slab: '#fefce8', side: '#fde68a', tint: '#fef3c7', text: '#92400e' },
+  vram:   { name: 'GPU VRAM',      stroke: '#047857', slab: '#ecfdf5', side: '#a7f3d0', tint: '#d1fae5', text: '#065f46' },
+  sram:   { name: 'GPU SM SRAM',   stroke: '#6d28d9', slab: '#f5f3ff', side: '#ddd6fe', tint: '#ede9fe', text: '#5b21b6' },
+};
+
+/* ============================================================================
+ * 2. DETERMINISTIC EXCALIDRAW SKETCH RENDERER (Zero External Libs)
+ * ========================================================================== */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function jitterLine(x1, y1, x2, y2, rng, amp = 1.05) {
+  const mx = (x1 + x2) / 2 + (rng() - 0.5) * amp * 2;
+  const my = (y1 + y2) / 2 + (rng() - 0.5) * amp * 2;
+  return `M ${(x1 + (rng() - 0.5) * amp).toFixed(1)} ${(y1 + (rng() - 0.5) * amp).toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${(x2 + (rng() - 0.5) * amp).toFixed(1)} ${(y2 + (rng() - 0.5) * amp).toFixed(1)}`;
+}
+function sketchRectPaths(x, y, w, h, r, seed, amp = 1.0) {
+  const rng = mulberry32(seed), cr = Math.min(r, w / 2, h / 2), out = [];
+  for (let pass = 0; pass < 2; pass++) {
+    const a = pass === 0 ? amp : amp * 0.74;
+    const X = x + (rng() - 0.5) * a, Y = y + (rng() - 0.5) * a;
+    out.push([
+      `M ${(X + cr).toFixed(1)} ${Y.toFixed(1)}`,
+      `Q ${(X + w * 0.5).toFixed(1)} ${(Y + (rng() - 0.5) * a * 1.4).toFixed(1)} ${(X + w - cr).toFixed(1)} ${Y.toFixed(1)}`,
+      `Q ${(X + w).toFixed(1)} ${Y.toFixed(1)} ${(X + w).toFixed(1)} ${(Y + cr).toFixed(1)}`,
+      `Q ${(X + w + (rng() - 0.5) * a * 1.4).toFixed(1)} ${(Y + h * 0.5).toFixed(1)} ${(X + w).toFixed(1)} ${(Y + h - cr).toFixed(1)}`,
+      `Q ${(X + w).toFixed(1)} ${(Y + h).toFixed(1)} ${(X + w - cr).toFixed(1)} ${(Y + h).toFixed(1)}`,
+      `Q ${(X + w * 0.5).toFixed(1)} ${(Y + h + (rng() - 0.5) * a * 1.4).toFixed(1)} ${(X + cr).toFixed(1)} ${(Y + h).toFixed(1)}`,
+      `Q ${X.toFixed(1)} ${(Y + h).toFixed(1)} ${X.toFixed(1)} ${(Y + h - cr).toFixed(1)}`,
+      `Q ${(X + (rng() - 0.5) * a * 1.4).toFixed(1)} ${(Y + h * 0.5).toFixed(1)} ${X.toFixed(1)} ${(Y + cr).toFixed(1)}`,
+      `Q ${X.toFixed(1)} ${Y.toFixed(1)} ${(X + cr).toFixed(1)} ${Y.toFixed(1)}`
+    ].join(' '));
+  }
+  return out;
+}
+function sketchPolyPath(pts, seed, amp = 0.9) {
+  const rng = mulberry32(seed);
+  let d = '';
+  for (let i = 0; i < pts.length; i++) {
+    d += ' ' + jitterLine(pts[i][0], pts[i][1], pts[(i + 1) % pts.length][0], pts[(i + 1) % pts.length][1], rng, amp);
+  }
+  return d.trim();
+}
+function sketchCurveArrow(x1, y1, x2, y2, bend, seed, tLabel = 0.5, ox = 0, oy = 0) {
+  const rng = mulberry32(seed), dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+  const cx = (x1 + x2) / 2 + (-dy / len) * bend + (rng() - 0.5) * 1.2;
+  const cy = (y1 + y2) / 2 + (dx / len) * bend + (rng() - 0.5) * 1.2;
+  const path = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  const ang = Math.atan2(y2 - cy, x2 - cx), hl = 9;
+  const head = `M ${(x2 - hl * Math.cos(ang - 0.42)).toFixed(1)} ${(y2 - hl * Math.sin(ang - 0.42)).toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} L ${(x2 - hl * Math.cos(ang + 0.42)).toFixed(1)} ${(y2 - hl * Math.sin(ang + 0.42)).toFixed(1)}`;
+  const u = tLabel;
+  return {
+    path, head,
+    lx: (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * cx + u * u * x2 + ox,
+    ly: (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * cy + u * u * y2 + oy
+  };
+}
+function svgEl(tag, attrs = {}, parent = null) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) el.setAttribute(k, String(v));
+  if (parent) parent.appendChild(el);
+  return el;
+}
+function wrapWords(str, maxChars, maxLines) {
+  if (!str) return [];
+  if (str.length <= maxChars) return [str];
+  const lines = []; let cur = '';
+  for (const w of str.split(/\s+/)) {
+    if (!cur) cur = w;
+    else if ((cur + ' ' + w).length <= maxChars) cur += ' ' + w;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length <= maxLines) return lines;
+  const head = lines.slice(0, maxLines - 1), tail = lines.slice(maxLines - 1).join(' ');
+  head.push(tail.length > maxChars ? tail.slice(0, maxChars - 1) + '…' : tail);
+  return head;
+}
+function escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+function drawIsoSlab(svg, x, y, w, h, sk, depth, hwKey, title, sub, seed) {
+  const c = HW[hwKey], g = svgEl('g', {}, svg);
+  const top = [[x + sk, y], [x + w + sk, y], [x + w, y + h], [x, y + h]];
+  const fr = [[x, y + h], [x + w, y + h], [x + w, y + h + depth], [x, y + h + depth]];
+  const rt = [[x + w, y + h], [x + w + sk, y], [x + w + sk, y + depth], [x + w, y + h + depth]];
+  svgEl('polygon', { points: fr.map(p => p.join(',')).join(' '), fill: c.side }, g);
+  svgEl('polygon', { points: rt.map(p => p.join(',')).join(' '), fill: c.side }, g);
+  svgEl('polygon', { points: top.map(p => p.join(',')).join(' '), fill: c.slab }, g);
+  svgEl('path', { d: sketchPolyPath(top, seed, 0.9), fill: 'none', stroke: c.stroke, 'stroke-width': 1.5, 'stroke-dasharray': '7 4' }, g);
+  svgEl('path', { d: sketchPolyPath(fr, seed + 5, 0.8), fill: 'none', stroke: c.stroke, 'stroke-width': 1.15 }, g);
+  svgEl('path', { d: sketchPolyPath(rt, seed + 9, 0.8), fill: 'none', stroke: c.stroke, 'stroke-width': 1.15 }, g);
+  svgEl('text', { x: x + sk + 12, y: y + 19, class: 'hand', 'font-size': 13.5, 'font-weight': '700', fill: c.text }, g).textContent = title;
+  svgEl('text', { x: x + w + sk - 10, y: y + 18, 'text-anchor': 'end', class: 'mono', 'font-size': 10.2, fill: c.text }, g).textContent = sub;
+}
+
+/* ============================================================================
+ * 3. L0 BIG-PICTURE GRAPH (1-Screen 2.5D Overview + 2D Toggle)
+ * ========================================================================== */
+const BAND_Y = { boot: 24, api: 196, engine: 506, vram: 1140, sram: 1806 };
+
+const L0_NODES = [
+  { id: 'client', tier: 'client', kind: 'client', targetBand: 'api', targetFlat: 'f_user',
+    pos25d: { x: 18, y: 102, w: 142, h: 78 }, pos2d: { x: 20, y: 240, w: 130, h: 112 },
+    title: 'User', sub: 'Sends prompt · reads stream',
+    flow: [['Starts', 'Sends a text prompt over HTTP'], ['Waits', 'First word arrives after prompt processing'], ['Reads', 'Receives each next word live as it is generated']],
+    vpath: ['L0 · User (Start & Finish)', 'Band 1 · HTTP Request & Live Stream'],
+    inside: ['Send prompt via OpenAI-compatible HTTP POST', 'Keep socket open for live word-by-word stream', 'Closing the browser cancels GPU work right away'],
+    codeKind: 'HTTP Request / Stream', file: 'server.py', line: '249', depth: 0, phases: ['prefill', 'decode', 'all'],
+    code: `POST /v1/chat/completions\n{"messages": [{"role": "user", "content": "Explain paged KV"}], "stream": true}\n\n# Receives 1 live Server-Sent Event per token:\ndata: {"choices": [{"delta": {"content": "Paged"}}]}`, hlLines: [1, 5] },
+
+  { id: 'disk', tier: 'disk', kind: 'pool', targetBand: 'boot', targetFlat: 'f_disk',
+    pos25d: { x: 18, y: 266, w: 142, h: 74 }, pos2d: { x: 20, y: 82, w: 130, h: 88 },
+    title: 'Model File on Disk', sub: '1.19 GB · once at startup',
+    flow: [['When', 'Runs ONLY once when the server boots'], ['Does', 'Copies 1.19 GB of BF16 weights from SSD into GPU memory'], ['During chat', 'Completely asleep — zero disk reads while serving']],
+    vpath: ['L0 · Model File on Disk', 'Band 0 · Startup Weight Loader'],
+    inside: ['Read config.json & EOS token IDs', 'Tie input & output word tables to save ~0.3 GB', 'Copy every tensor from safetensors into GPU VRAM'],
+    codeKind: 'Real Python (model/loader.py · 18 lines)', file: 'model/loader.py', line: '29', depth: 1, phases: ['boot', 'all'],
+    code: `def load_weights(model, model_dir):\n    if model.cfg.tie_word_embeddings:\n        model.lm_head.weight = model.model.embed_tokens.weight\n    with safe_open(model_dir / "model.safetensors", "pt", "cpu") as f:\n        for name in f.keys():\n            if name in params:\n                params[name].copy_(f.get_tensor(name))`, hlLines: [3, 4, 7] },
+
+  { id: 'api', tier: 'cpu', kind: 'zone', targetBand: 'api', targetFlat: 'f_http',
+    pos25d: { x: 228, y: 94, w: 198, h: 80 }, pos2d: { x: 178, y: 230, w: 178, h: 132 },
+    title: '① Turn Text into Numbers', sub: 'Prompt -> token IDs (and back)',
+    flow: [['In', 'Raw prompt text from User (HTTP)'], ['Does', 'Splits text into integer token IDs & queues them'], ['Out', 'Sends numbers to Engine · streams UTF-8 words back']],
+    vpath: ['L0 · ① Turn Text into Numbers', 'Band 1 · Web Server (Thread 1 · 5 steps)'],
+    inside: ['1a. Parse HTTP JSON request', '1b. Split prompt text into integer token IDs', '1c. Validate length & enqueue for Engine thread', '6b. Turn finished token IDs back into safe UTF-8 text', '6c. Stream SSE chunks & cancel on disconnect'],
+    codeKind: 'Pseudocode (server.py · 282 lines)', file: 'server.py', line: '219', depth: 0, phases: ['prefill', 'decode', 'all'],
+    code: `# Text starts & stops on Thread 1 (server.py):\nids = tokenizer.encode(prompt_text)\nengine_thread.submit(Request(ids), asyncio_queue)\n\nwhile not finished:\n    event = await asyncio_queue.get()\n    yield sse(detokenizer.add(event.token_id))`, hlLines: [2, 3, 7] },
+
+  { id: 'engine', tier: 'cpu', kind: 'class', targetBand: 'engine', targetFlat: 'f_sched',
+    pos25d: { x: 460, y: 94, w: 215, h: 80 }, pos2d: { x: 388, y: 112, w: 212, h: 130 },
+    title: '② Choose Who Runs Next', sub: 'Picks active users & packs tightly',
+    flow: [['In', 'New prompt IDs + arriving token IDs from GPU'], ['Does', 'Replies first, chunks big prompts (512 tok), packs tightly'], ['Out', 'Sends ~2 KB IDs to GPU while collecting last step']],
+    vpath: ['L0 · ② Choose Who Runs Next', 'Band 2 · Engine Loop, Scheduler & Packer'],
+    inside: ['2a. Drain incoming requests & cancels (zero locks)', '2b. Prioritize active replies, then 512-tok prompt chunks', '3a. Glue active tokens end-to-end with zero padding', '6a. Launch Step N+1 FIRST, then collect Step N\'s tokens'],
+    codeKind: 'Pseudocode (3 files · 489 lines)', file: 'engine.py', line: '158', depth: 0, phases: ['prefill', 'decode', 'all'],
+    code: `# Core serving step on single CPU thread (zero locks):\nplan = scheduler.schedule(budget=512)    # decodes first!\nnext_flight = launch_on_gpu(plan)        # async, zero CPU wait\ntokens = collect(previous_flight)        # syncs 128 B copy`, hlLines: [2, 3, 4] },
+
+  { id: 'kv_meta', tier: 'cpu', kind: 'class', targetBand: 'engine', targetFlat: 'f_bm_state',
+    pos25d: { x: 708, y: 94, w: 215, h: 80 }, pos2d: { x: 388, y: 312, w: 212, h: 128 },
+    title: 'Memory Map & Prompt Reuse', sub: 'Tracks GPU blocks · skips repeat prompts',
+    flow: [['In', 'Prompt reuse checks & requests for free blocks'], ['Does', 'Maps each user to 16-tok GPU block IDs & warm prompt LRU'], ['Out', 'Physical block numbers (0 heavy floats in CPU RAM!)']],
+    vpath: ['L0 · Memory Map & Prompt Reuse', 'Band 2 · Unfolded BlockManager Class & take_page()'],
+    inside: ['Reuse Matching Prompt Blocks (35.1 ms warm TTFT!)', 'Reserve missing 16-token blocks via O(1) allocator', 'Evict oldest idle cached prompt block only when full', 'Keep finished prompt blocks warm in LRU after user ends'],
+    codeKind: 'Class Summary (kv/blocks.py + prefix.py)', file: 'kv/blocks.py', line: '7', depth: 2, phases: ['boot', 'prefill', 'decode', 'all'],
+    code: `class BlockManager:   # CPU bookkeeping only!\n    free_pages: deque[int]    # 3,400 empty block IDs\n    cached:     OrderedDict   # warm idle prompt blocks (LRU)\n    ref_count:  list[int]     # users sharing each block\n    prefix:     PrefixCache   # 16-tok hash -> GPU block ID`, hlLines: [2, 3, 5] },
+
+  { id: 'gpu_exec', tier: 'vram', kind: 'class', targetBand: 'vram', targetFlat: 'f_runner',
+    pos25d: { x: 228, y: 262, w: 218, h: 80 }, pos2d: { x: 658, y: 108, w: 336, h: 100 },
+    title: '③ Run the Neural Network', sub: '28 layers · 1-call CUDA Graph',
+    flow: [['In', 'Tiny ~2 KB batch of token IDs & block numbers'], ['Does', 'Replays 1-call CUDA Graph (replies) or eager forward (prompts)'], ['Out', 'Streams 1.19 GB weights & queries into fast SRAM']],
+    vpath: ['L0 · ③ Run the Neural Network', 'Band 3 · ModelRunner, CUDA Graphs & 28 Layers'],
+    inside: ['3b. Decode-only? Replay 1-call CUDA Graph (3.4× faster!)', '3c. Variable prompt chunk? Run flexible packed eager pass', '4a–4c. Run 28 Qwen3 layers (QK-Norm, RoPE, Attention, SwiGLU)'],
+    codeKind: 'Pseudocode (runner.py + graphs.py + qwen3.py)', file: 'runner.py', line: '107', depth: 0, phases: ['boot', 'prefill', 'decode', 'all'],
+    code: `@torch.inference_mode()\ndef forward(self, work):\n    if self.graph_runner and self.graph_runner.can_replay(work):\n        return self.graph_runner.replay(work)  # 1 host call!\n    return self._forward_eager(work)`, hlLines: [3, 4] },
+
+  { id: 'kv_vram', tier: 'vram', kind: 'pool', targetBand: 'vram', targetFlat: 'f_kvpool',
+    pos25d: { x: 480, y: 262, w: 205, h: 80 }, pos2d: { x: 836, y: 242, w: 158, h: 120 },
+    title: 'Saved Past-Token Memory', sub: '5.8 GiB · 3,400 × 16-tok blocks',
+    flow: [['Stores', 'Every past token\'s Key & Value across all 28 layers'], ['Size', '5.8 GiB reserved once at startup (+ 1 spare dummy block)'], ['Why', 'New words read saved context instead of recomputing prompts']],
+    vpath: ['L0 · Saved Past-Token Memory', 'Band 3 · PagedKVCache Pool in VRAM'],
+    inside: ['Shape: [28 layers, 3401 blocks, 16 tok, 8 KV heads, 128 dim]', '1 block = 16 tokens = 1.75 MiB across 28 layers', 'Block #3400 = dummy trash page protecting live KV during graph padding'],
+    codeKind: 'Real Python (kv/cache.py)', file: 'kv/cache.py', line: '34', depth: 2, phases: ['boot', 'prefill', 'decode', 'all'],
+    code: `shape = (28, n_pages + 1, 16, 8, 128)  # 5.8 GiB + 1 dummy\nself.k = torch.zeros(shape, dtype=dtype, device=device)\nself.v = torch.zeros(shape, dtype=dtype, device=device)`, hlLines: [1, 2, 3] },
+
+  { id: 'gpu_sample', tier: 'vram', kind: 'fn', targetBand: 'vram', targetFlat: 'f_sample',
+    pos25d: { x: 718, y: 262, w: 205, h: 80 }, pos2d: { x: 658, y: 396, w: 336, h: 92 },
+    title: '⑤ Pick the Winning Token', sub: 'Samples on GPU · returns 128 B',
+    flow: [['In', '151,936 word scores (stays strictly in GPU memory)'], ['Does', 'Picks winning token ID on GPU & stashes a copy for next step'], ['Out', 'Sends only ~128 bytes async over PCIe while next step starts']],
+    vpath: ['L0 · ⑤ Pick the Winning Token', 'Band 3 · GPU Sampler & Async Pinned D2H'],
+    inside: ['Greedy argmax or per-request top-p sampling on GPU', 'Stash tokens in GPU future[] so Step N+1 starts with zero CPU wait', 'Fire async pinned DMA copy + CUDA Event'],
+    codeKind: 'Real Python (engine.py:30-39)', file: 'engine.py', line: '30', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `def start_copy(tokens: Tensor):\n    host = torch.empty(tokens.shape, dtype=tokens.dtype, pin_memory=True)\n    host.copy_(tokens, non_blocking=True)  # ~128 B over PCIe!\n    done = torch.cuda.Event(); done.record()\n    return host, done`, hlLines: [2, 3, 4] },
+
+  { id: 'gpu_sram', tier: 'sram', kind: 'fn', targetBand: 'sram', targetFlat: 'f_tr2',
+    pos25d: { x: 332, y: 416, w: 420, h: 76 }, pos2d: { x: 658, y: 242, w: 162, h: 120 },
+    title: '④ Look Up Past Context in Fast SRAM', sub: 'Reads scattered KV directly · fuses small ops',
+    flow: [['In', 'New query tiles + scattered KV block addresses'], ['Does', 'Reads scattered KV straight into ~10 TB/s SRAM with online softmax'], ['Out', 'Writes final answer back to VRAM ONCE (no 3× gather copy!)']],
+    vpath: ['L0 · ④ GPU Fast Cache (SRAM)', 'Band 4 · Unfolded Triton Kernel & Compiled Ops'],
+    inside: ['4b-1. Load Query tile once into SRAM (2 paired Q heads share KV)', '4b-2. Stream 64 past keys via in-kernel block_table lookup', '4b-3. Update FlashAttention online softmax in FP32 registers', '4b-4. Divide once & store final result back to VRAM'],
+    codeKind: 'Pseudocode (see Band 4 below for exact Triton lines!)', file: 'kernels/paged_attention.py', line: '88', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `q_tile = tl.load(q_ptrs)\nfor k_start in range(0, max_key_pos, 64):\n    phys_page = tl.load(block_tables + (key_pos >> 4))\n    k_tile = tl.load(k_pool + phys_page * stride_p + off)\n    # online softmax in FP32 registers -> 1 single tl.store()`, hlLines: [3, 4] },
+];
+
+const L0_EDGES = [
+  { id: 'e_user_in',  from: 'client',   to: 'api',        step: '1', label: 'Prompt text',              bend: -12, offY: -12, phases: ['prefill', 'all'],
+    flow: [['From → To', 'User → Turn Text into Numbers'], ['Carries', 'Your prompt text & generation settings (~1–4 KB)']],
+    vpath: ['HTTP Edge · Client -> Thread 1'], inside: ['Browser sends HTTP POST JSON'], codeKind: 'HTTP POST', file: 'server.py', line: '255', code: `POST /v1/chat/completions {"messages": [...], "stream": true}`, hlLines: [1] },
+  { id: 'e_user_out', from: 'api',      to: 'client',     step: '6', label: 'Stream next word',         bend: -12, offY: 16,  phases: ['prefill', 'decode', 'all'],
+    flow: [['From → To', 'Turn Text into Numbers → User'], ['Carries', 'One clean UTF-8 word chunk immediately (~80 B SSE)']],
+    vpath: ['SSE Edge · Thread 1 -> Client'], inside: ['Streams incremental UTF-8 text deltas'], codeKind: 'SSE Event', file: 'server.py', line: '163', code: `data: {"choices": [{"delta": {"content": " Paged"}}]}\n\n`, hlLines: [1] },
+  { id: 'e_boot',     from: 'disk',     to: 'gpu_exec',   step: '0', label: '1.19 GB (boot)',           bend: 10,  offX: 12,  offY: 22,  dashed: true, phases: ['boot', 'all'],
+    flow: [['From → To', 'Model File on Disk → GPU VRAM'], ['When', 'Happens ONCE at server startup — never during chat']],
+    vpath: ['Startup Edge · Disk -> VRAM'], inside: ['Copies 1.19 GB BF16 weights once'], codeKind: 'Boot Transfer', file: 'model/loader.py', line: '42', code: `params[name].copy_(f.get_tensor(name))`, hlLines: [1] },
+  { id: 'e_cmd',      from: 'api',      to: 'engine',     step: '2', label: 'Prompt IDs',               bend: -10, offY: -20, phases: ['prefill', 'all'],
+    flow: [['From → To', 'Web Server (Thread 1) → Engine (Thread 2)'], ['Carries', 'Integer prompt IDs + reply callback (zero locks needed)']],
+    vpath: ['Queue Edge · Thread 1 -> Thread 2'], inside: ['Pushes Request dataclass onto queue.Queue'], codeKind: 'Dataclass (Request)', file: 'request.py', line: '6', code: `@dataclass(frozen=True)\nclass Request:\n    req_id: int | str\n    prompt_ids: list[int]\n    max_tokens: int`, hlLines: [4] },
+  { id: 'e_tok',      from: 'engine',   to: 'api',        step: '6', label: 'Token ID',                 bend: -10, offY: 22,  phases: ['prefill', 'decode', 'all'],
+    flow: [['From → To', 'Engine (Thread 2) → Web Server (Thread 1)'], ['Carries', 'One resolved token ID + finished flag (32 B)']],
+    vpath: ['Callback Edge · Thread 2 -> Thread 1'], inside: ['loop.call_soon_threadsafe wakes user stream'], codeKind: 'Dataclass (TokenEvent)', file: 'request.py', line: '16', code: `@dataclass(frozen=True)\nclass TokenEvent:\n    req_id: int | str\n    token_id: int\n    finished: bool`, hlLines: [4, 5] },
+  { id: 'e_meta',     from: 'engine',   to: 'kv_meta',    step: null,label: 'Blocks & cache',           bend: 0,   offY: -44, phases: ['boot', 'prefill', 'decode', 'all'],
+    flow: [['Between', 'Scheduler ↔ Memory Map (both inside CPU RAM)'], ['Does', 'Reuses cached prompt blocks & reserves 16-tok block IDs']],
+    vpath: ['CPU Metadata Call'], inside: ['match_prefix(), grow(), register_full_pages(), release()'], codeKind: 'CPU Metadata', file: 'kv/blocks.py', line: '96', code: `blocks.match_prefix(seq)\nblocks.grow(seq, seq.n_computed + n_new)`, hlLines: [1, 2] },
+  { id: 'e_h2d',      from: 'engine',   to: 'gpu_exec',   step: '3', label: 'Tiny batch IDs (~2 KB)',   bend: -20, offX: -48, offY: -18, dashed: true, phases: ['prefill', 'decode', 'all'],
+    flow: [['Crosses', 'PCIe cable: CPU RAM → GPU VRAM'], ['Carries', 'Only ~2 KB of integer token IDs & block numbers — zero floats!']],
+    vpath: ['PCIe H2D · CPU RAM -> GPU VRAM'], inside: ['Non-blocking copy of flat 1D integer arrays'], codeKind: 'Dataclass (FlatBatch)', file: 'batch.py', line: '13', code: `@dataclass\nclass FlatBatch:\n    input_ids:    Tensor   # [N] int64 (zero padding!)\n    positions:    Tensor   # [N] int64\n    slot_mapping: Tensor   # [N] int64 physical KV slots\n    block_tables: Tensor   # [B, max_pages] int32`, hlLines: [3, 5, 6] },
+  { id: 'e_exec_sram',from: 'gpu_exec', to: 'gpu_sram',   step: '4', label: 'Weights & Q -> SRAM',      bend: -12, offX: -54, offY: 15, phases: ['prefill', 'decode', 'all'],
+    flow: [['Crosses', 'GPU VRAM (422 GB/s) → On-Chip SRAM (~10+ TB/s)'], ['Bottleneck', 'Reading 1.19 GB weights/token sets the 2.82 ms physics floor!']],
+    vpath: ['On-GPU Bus · VRAM -> SM SRAM'], inside: ['Streams 28 layers of weights & Q tiles into SRAM'], codeKind: 'Roofline Math', file: 'model/qwen3.py', line: '99', code: `# RTX 4070 SUPER single-user decode floor:\n1.19 GB weights / 422.4 GB/s measured VRAM = 2.82 ms/token`, hlLines: [2] },
+  { id: 'e_kv_io',    from: 'kv_vram',  to: 'gpu_sram',   step: null,label: 'Direct KV -> SRAM',        bend: 0,   offX: 20,  offY: 15, phases: ['prefill', 'decode', 'all'],
+    flow: [['Crosses', 'Saved Past-Token Memory (VRAM) → On-Chip SRAM'], ['Speedup', '1 direct scattered read — removes PyTorch gather()\'s 3× copy!']],
+    vpath: ['On-GPU Bus · PagedKVCache -> Triton SRAM'], inside: ['Translates page IDs in-kernel & streams 64 KV vectors'], codeKind: 'Direct Scattered Load', file: 'kernels/paged_attention.py', line: '102', code: `phys_page = tl.load(block_tables_ptr + req * stride + (key >> 4))\nk_tile = tl.load(k_pool_ptr + phys_page * stride_p + off)`, hlLines: [1, 2] },
+  { id: 'e_sram_samp',from: 'gpu_sram', to: 'gpu_sample', step: '5', label: '151k word scores',         bend: 12,  offX: 56,  offY: 13, phases: ['prefill', 'decode', 'all'],
+    flow: [['From → To', 'Final Model Layer → GPU Sampler (stays in VRAM!)'], ['Why', 'Never ships ~10 MB of vocab logits over PCIe']],
+    vpath: ['On-GPU Tensor · lm_head -> sample()'], inside: ['[B, 151936] fp32 logits stay on GPU'], codeKind: 'Logits Tensor', file: 'model/qwen3.py', line: '114', code: `return self.lm_head(hidden[batch.last_rows]).float()`, hlLines: [1] },
+  { id: 'e_d2h',      from: 'gpu_sample',to: 'engine',    step: '6', label: '1 token ID / user (128 B)',bend: 22,  offX: 64,  offY: 0,  dashed: true, phases: ['prefill', 'decode', 'all'],
+    flow: [['Crosses', 'PCIe cable: GPU VRAM → Pinned CPU RAM (async DMA)'], ['Clever trick', 'Returns just 8 B/user while GPU already runs the next token!']],
+    vpath: ['PCIe Async D2H · GPU -> Pinned CPU RAM'], inside: ['DMA into page-locked RAM + CUDA Event'], codeKind: 'Dataclass (InFlight)', file: 'engine.py', line: '21', code: `@dataclass\nclass InFlight:\n    seqs:      list[Sequence]\n    positions: list[int]         # placeholder indices\n    tokens:    Tensor            # [R] int64 pinned RAM\n    done:      torch.cuda.Event`, hlLines: [5, 6] },
+];
+
+/* ============================================================================
+ * 4. FULL UNFOLDED 2.5D BLUEPRINT (ALL 19 FILES & HOT-PATH L3 KERNELS!)
+ * ========================================================================== */
+const FLAT_SLABS = [
+  { id: 's_boot', x: 24, y: 24,   w: 932, h: 136, hw: 'disk', title: 'BAND 0 · STARTUP ONLY (DISK → GPU)', sub: 'config · loader · cache · graphs (once at boot)' },
+  { id: 's_api',  x: 24, y: 196,  w: 932, h: 262, hw: 'cpu',  title: 'BAND 1 · WEB SERVER (CPU THREAD 1)', sub: 'server.py · text stops here, engine sees IDs only' },
+  { id: 's_eng',  x: 24, y: 506,  w: 932, h: 556, hw: 'cpu',  title: 'BAND 2 · ENGINE & MEMORY MAP (CPU THREAD 2)', sub: 'engine · scheduler · batch · blocks · prefix' },
+  { id: 's_vram', x: 24, y: 1140, w: 932, h: 606, hw: 'vram', title: 'BAND 3 · GPU EXECUTION & VRAM (12 GB · 422 GB/s)', sub: 'runner · graphs · qwen3 (28L) · kv pool · sampler' },
+  { id: 's_sram', x: 24, y: 1806, w: 932, h: 486, hw: 'sram', title: 'BAND 4 · FAST ON-CHIP CACHE (GPU SM SRAM · ~10 TB/s)', sub: 'paged_attention.py (55L Triton) · model/ops.py' },
+];
+
+const FLAT_NODES = [
+  // BAND 0: Startup Only (Disk + One-Time GPU Setup)
+  { id: 'f_cfg', tier: 'disk', kind: 'fn', x: 56, y: 64, w: 192, h: 78,
+    title: '0a. Read Flags & Config', sub: 'EngineConfig + Qwen3 config.json',
+    flow: [['When', 'Runs once at server startup'], ['Does', 'Validates optimization toggles & reads model geometry + EOS IDs']],
+    vpath: ['Band 0 · Startup · config.py & model/config.py'],
+    inside: ['Parse --set flags into EngineConfig', 'Verify cuda_graphs requires triton', 'Load Qwen3-0.6B config.json & EOS IDs (151645, 151643)'],
+    codeKind: 'Real Python (config.py + model/config.py)', file: 'config.py', line: '8', depth: 3, phases: ['boot', 'all'],
+    code: `@dataclass(frozen=True)\nclass EngineConfig:\n    page_size: int = 16\n    token_budget: int = 512\n    attn_backend: str = "triton"   # "triton" | "gather"\n    prefix_caching: bool = True\n    cuda_graphs: bool = True\n    overlap: bool = True\n    compile: bool = True`, hlLines: [4, 5, 7, 8, 9] },
+
+  { id: 'f_disk', tier: 'disk', kind: 'pool', x: 280, y: 64, w: 205, h: 78,
+    title: '0b. Load Weights from Disk', sub: '1.19 GB BF16 (tied embed/head)',
+    flow: [['When', 'Read ONCE from SSD at boot'], ['Does', 'Ties input & output tables and streams weights straight to VRAM']],
+    vpath: ['Band 0 · Startup · model/loader.py'],
+    inside: ['Open model.safetensors on SSD', 'Tie lm_head.weight = embed_tokens.weight (saves 0.3 GB)', 'Copy tensors into GPU VRAM & freeze requires_grad=False'],
+    codeKind: 'Real Python (model/loader.py · 18 lines)', file: 'model/loader.py', line: '29', depth: 3, phases: ['boot', 'all'],
+    code: `def load_weights(model, model_dir):\n    if model.cfg.tie_word_embeddings:\n        model.lm_head.weight = model.model.embed_tokens.weight\n    with safe_open(Path(model_dir) / "model.safetensors", "pt", "cpu") as f:\n        for name in f.keys():\n            if name in params:\n                params[name].copy_(f.get_tensor(name))`, hlLines: [3, 4, 7] },
+
+  { id: 'f_boot_kv', tier: 'vram', kind: 'pool', x: 518, y: 64, w: 202, h: 78,
+    title: '0c. Reserve 5.8 GiB KV Pool', sub: '3,400 blocks + 1 dummy block',
+    flow: [['When', 'Allocated ONCE on GPU at boot'], ['Why', 'Zero slow dynamic GPU allocations ever happen during serving']],
+    vpath: ['Band 0 · Startup · kv/cache.py'],
+    inside: ['Measure free GPU VRAM via mem_get_info()', 'Compute pages_that_fit (1.75 MiB/page)', 'Allocate [28, n_pages + 1, 16, 8, 128] K & V pools'],
+    codeKind: 'Real Python (kv/cache.py)', file: 'kv/cache.py', line: '40', depth: 3, phases: ['boot', 'all'],
+    code: `shape = (cfg.num_hidden_layers, n_pages + 1, page_size, 8, 128)\nself.k = torch.zeros(shape, dtype=dtype, device=device)\nself.v = torch.zeros(shape, dtype=dtype, device=device)`, hlLines: [1, 2, 3] },
+
+  { id: 'f_boot_cg', tier: 'vram', kind: 'fn', x: 750, y: 64, w: 192, h: 78,
+    title: '0d. Record 10 CUDA Graphs', sub: 'Buckets 1..128 · shared pool',
+    flow: [['When', 'Warmed up & captured ONCE at boot'], ['Why', 'Turns ~2,000 tiny Python calls into 1 single GPU replay call']],
+    vpath: ['Band 0 · Startup · graphs.py'],
+    inside: ['Allocate frozen DecodeBuffers sized to max bucket', 'Point all rows to dummy block #n_pages before capture', 'Capture largest bucket first sharing 1 CUDA graph pool'],
+    codeKind: 'Real Python (graphs.py · capture)', file: 'graphs.py', line: '137', depth: 3, phases: ['boot', 'all'],
+    code: `self.buffers = make_buffers(max(buckets), max_pages, self.device)\nself.fill_padding(0, max(buckets))\npool = torch.cuda.graph_pool_handle()\nfor size in sorted(buckets, reverse=True):\n    self.graphs[size] = self._capture_one(size, pool)`, hlLines: [2, 3, 5] },
+
+  // BAND 1: User + Web Server (CPU Thread 1)
+  { id: 'f_user', tier: 'client', kind: 'client', x: 54, y: 252, w: 138, h: 164,
+    title: 'User', sub: 'Sends prompt · reads live word stream',
+    flow: [['Starts', 'Sends prompt text over HTTP POST'], ['Ends', 'Reads streamed reply word by word until EOS or disconnect']],
+    vpath: ['Band 1 · User (Start & Finish)'],
+    inside: ['POST /v1/chat/completions or /v1/completions', 'Stream Server-Sent Events (SSE) token by token'],
+    codeKind: 'HTTP / SSE Client', file: 'server.py', line: '249', depth: 0, phases: ['prefill', 'decode', 'all'],
+    code: `curl http://127.0.0.1:8000/v1/chat/completions \\\n  -d '{"model":"Qwen/Qwen3-0.6B","messages":[...],"stream":true}'`, hlLines: [1] },
+
+  { id: 'f_http', tier: 'cpu', kind: 'fn', x: 244, y: 238, w: 176, h: 78,
+    title: '1a. Read HTTP JSON', sub: 'Chat or completion endpoint',
+    flow: [['In', 'Raw JSON from User'], ['Does', 'Extracts messages/prompt, max_tokens, temperature & top_p']],
+    vpath: ['Band 1 · Thread 1 · create_app()'],
+    inside: ['FastAPI routes: /v1/chat/completions, /v1/completions, /health'],
+    codeKind: 'Real Python (server.py:249-260)', file: 'server.py', line: '255', depth: 2, phases: ['prefill', 'all'],
+    code: `@app.post("/v1/chat/completions")\nasync def chat_completions(body: dict, http: HttpRequest):\n    ids = tokenizer.apply_chat_template(\n        body["messages"], add_generation_prompt=True, tokenize=True)["input_ids"]\n    return await serve_request(body, ids, http, True, ...)`, hlLines: [3, 5] },
+
+  { id: 'f_tok', tier: 'cpu', kind: 'fn', x: 462, y: 238, w: 196, h: 78,
+    title: '1b. Split Text to Numbers', sub: 'Applies chat template -> IDs',
+    flow: [['In', 'User prompt string'], ['Out', 'Integer prompt_ids list (human text stops right here!)']],
+    vpath: ['Band 1 · Thread 1 · Tokenizer'],
+    inside: ['Convert string prompt into integer token IDs on CPU Thread 1'],
+    codeKind: 'Tokenizer Encode (server.py)', file: 'server.py', line: '252', depth: 2, phases: ['prefill', 'all'],
+    code: `ids = prompt if isinstance(prompt, list) else tokenizer.encode(prompt)`, hlLines: [1] },
+
+  { id: 'f_enq', tier: 'cpu', kind: 'fn', x: 702, y: 238, w: 230, h: 78,
+    title: '1c. Check Limit & Queue', sub: 'Hands IDs safely to Engine thread',
+    flow: [['Checks', 'Rejects prompts longer than max_len (4,096)'], ['Does', 'Creates personal reply queue & drops Request onto Engine queue']],
+    vpath: ['Band 1 · Thread 1 · serve_request()'],
+    inside: ['make_request() builds frozen Request dataclass', 'Creates asyncio.Queue + threadsafe sink callback', 'engine_thread.submit(req, sink)'],
+    codeKind: 'Real Python (server.py:219-234)', file: 'server.py', line: '219', depth: 2, phases: ['prefill', 'all'],
+    code: `req = make_request(body, prompt_ids, chat, engine.config.max_len)\nevents = asyncio.Queue()\nloop = asyncio.get_running_loop()\nengine_thread.submit(req, lambda ev: loop.call_soon_threadsafe(events.put_nowait, ev))`, hlLines: [1, 4] },
+
+  { id: 'f_detok', tier: 'cpu', kind: 'class', x: 462, y: 356, w: 222, h: 78,
+    title: '6b. Turn IDs into Clean Text', sub: 'Holds half-finished UTF-8 emojis',
+    flow: [['In', 'Winning token ID from Engine'], ['Does', 'Uses 6-token window to hold broken multi-byte glyphs safely']],
+    vpath: ['Band 1 · Thread 1 · Detokenizer + Reply'],
+    inside: ['Append token ID to 6-token tail window', 'Hold back if decoded text ends with \\ufffd', 'Wrap clean text delta in OpenAI JSON envelope'],
+    codeKind: 'Real Python (server.py:105-114)', file: 'server.py', line: '105', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `def add(self, token_id: int) -> str:\n    self.ids.append(token_id)\n    before = decode(self.ids[self.prefix_offset:self.read_offset])\n    after = decode(self.ids[self.prefix_offset:])\n    if after.endswith("\\ufffd") or len(after) <= len(before):\n        return ""\n    self.prefix_offset, self.read_offset = self.read_offset, len(self.ids)\n    return after[len(before):]`, hlLines: [5, 6, 8] },
+
+  { id: 'f_sse', tier: 'cpu', kind: 'fn', x: 244, y: 356, w: 176, h: 78,
+    title: '6c. Stream & Catch Cancels', sub: 'Frees GPU KV on disconnect',
+    flow: [['Does', 'Yields each clean word chunk live over SSE'], ['Safety', 'finally block immediately aborts GPU work if user hangs up!']],
+    vpath: ['Band 1 · Thread 1 · stream_response()'],
+    inside: ['Await TokenEvent from per-request asyncio.Queue', 'Yield SSE JSON chunk + final [DONE]', 'On disconnect: call engine_thread.abort(req_id)'],
+    codeKind: 'Real Python (server.py:182-199)', file: 'server.py', line: '182', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `try:\n    while not finished:\n        event = await events.get()\n        finished = event.finished\n        yield sse(reply.chunk(event))\nfinally:\n    if not finished:\n        engine_thread.abort(reply.req.req_id)`, hlLines: [5, 7, 8] },
+
+  // BAND 2: Engine Control Plane + Unfolded BlockManager Class & take_page() (CPU Thread 2)
+  { id: 'f_qread', tier: 'cpu', kind: 'class', x: 54, y: 538, w: 186, h: 82,
+    title: '2a. Drain Command Queue', sub: 'Adds new users & aborts (0 locks)',
+    flow: [['In', 'Queued add/abort commands from Thread 1'], ['Why', 'Single thread owns Engine state — zero mutex locks anywhere!']],
+    vpath: ['Band 2 · Thread 2 · EngineThread'],
+    inside: ['Sleep cleanly without spinning when idle', 'Drain all pending add & abort commands', 'Call engine.step() and deliver returned TokenEvents'],
+    codeKind: 'Real Python (server.py:53-63)', file: 'server.py', line: '53', depth: 2, phases: ['prefill', 'decode', 'all'],
+    code: `def run(self):\n    while True:\n        self.take_commands(wait=not self.engine.has_unfinished())\n        if self.engine.has_unfinished():\n            for event in self.engine.step():\n                self.deliver(event)`, hlLines: [3, 5] },
+
+  { id: 'f_sched', tier: 'cpu', kind: 'class', x: 286, y: 538, w: 236, h: 82,
+    title: '2b. Decide Who Runs Next', sub: 'Replies first · 512-tok prompt chunks',
+    flow: [['Priority 1', 'Every replying user gets 1 token (preempts newest if full)'], ['Priority 2', 'Ongoing prompt chunks share remaining 512-tok budget'], ['Priority 3', 'Admit waiting users & sort cached first, fresh last']],
+    vpath: ['Band 2 · Thread 2 · L3 Scheduler.schedule()'],
+    inside: ['Priority 1: running decodes -> make_room() / preempt()', 'Priority 2: chunked prefills take remaining token budget', 'Priority 3: admit waiting prompts if prefix + 1st chunk fits', 'Sort cached first (Triton) & fresh prompts last (varlen_attn)'],
+    codeKind: 'Real Python (scheduler.py:135-166)', file: 'scheduler.py', line: '135', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `def schedule(self) -> Plan:\n    plan = Plan()\n    for seq in [s for s in active if is_decoding(s)]:\n        if seq in self.running and self.make_room(seq, len(seq.tokens)):\n            plan.decode.append((seq, 1))\n    budget = self.token_budget - len(plan.decode)\n    for seq in [s for s in active if not is_decoding(s)]:\n        budget = self.add_chunk(plan, seq, budget)\n    while can_admit and budget > 0 and self.waiting and self.admit(budget):\n        budget = self.add_chunk(plan, self.running[-1], budget)\n    plan.prefill.sort(key=lambda item: item[0].n_computed == 0)\n    return plan`, hlLines: [4, 5, 8, 10, 11] },
+
+  { id: 'f_pack', tier: 'cpu', kind: 'fn', x: 568, y: 538, w: 204, h: 82,
+    title: '3a. Pack Tightly (No PAD)', sub: 'Flat 1D arrays -> ~2 KB H2D',
+    flow: [['In', 'Mixed active replies + prompt chunks'], ['Does', 'Concatenates tokens end-to-end with zero wasted padding'], ['Out', 'Non-blocking PCIe copy of tiny integer IDs & block tables']],
+    vpath: ['Band 2 · Thread 2 · L3 build_batch()'],
+    inside: ['_pack_common() collects flat ids, positions, slot_mapping, cu_seq_q', '_triton_meta() builds block_tables & splits cached vs fresh prompts', 'Non-blocking H2D copy into GPU VRAM (~1–4 KB)'],
+    codeKind: 'Real Python (batch.py:109-121)', file: 'batch.py', line: '109', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `def build_batch(cache, work, device, attn_backend="triton"):\n    ids, positions, slots, ctx_lens, cu_q = _pack_common(cache, work)\n    extra = (_gather_meta(...) if attn_backend == "gather"\n             else _triton_meta(cache, work, cu_q, device))\n    return FlatBatch(\n        cache=cache, input_ids=as_long(ids), positions=as_long(positions),\n        cu_seq_q=as_int(cu_q), slot_mapping=as_long(slots), **extra,\n    )`, hlLines: [2, 4, 6] },
+
+  { id: 'f_collect', tier: 'cpu', kind: 'class', x: 794, y: 546, w: 152, h: 196,
+    title: '6a. Overlap Collect Step N', sub: 'Syncs 128 B while GPU runs N+1',
+    flow: [['Clever order', 'Launches Step N+1 onto GPU FIRST, then waits on Step N'], ['Does', 'Replaces negative placeholders (-1) with real token IDs, checks EOS & frees done users']],
+    vpath: ['Band 2 · Thread 2 · L3 _step_overlap() + collect()'],
+    inside: ['launched = self.launch(work) queues Step N+1 FIRST', 'Swap previous, self.in_flight = self.in_flight, launched', 'previous.done.synchronize() waits ONLY on Step N\'s 128 B DMA', 'seq.resolve(pos, token) checks EOS/max_tokens & emits TokenEvent'],
+    codeKind: 'Real Python (engine.py:158-170)', file: 'engine.py', line: '158', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `def _step_overlap(self, work):\n    # 1. Queue Step N+1 onto GPU FIRST!\n    launched = self.launch(work) if work else None\n    # 2. Swap receipts so Step N collects while GPU runs N+1\n    previous, self.in_flight = self.in_flight, launched\n    # 3. Sync Step N's pinned 128 B copy & resolve placeholders\n    return self.collect(previous) if previous else []`, hlLines: [3, 5, 7] },
+
+  // Unfolded BlockManager + PrefixCache + Sequence Class inside Band 2
+  { id: 'f_bm_match', tier: 'cpu', kind: 'fn', x: 60, y: 682, w: 204, h: 74,
+    title: 'Reuse Matching Prompts', sub: 'Chained 16-tok hash -> 35.1 ms TTFT!',
+    flow: [['In', '16-token blocks of incoming prompt'], ['Does', 'Verifies chained hash + exact tokens & re-pins matching GPU blocks']],
+    vpath: ['Band 2 · BlockManager + PrefixCache · match_prefix()'],
+    inside: ['Leave >=1 token uncached so prefill still produces logits', 'Chain hash((prev_hash, 16_tokens)) in kv/prefix.py', 'Verify exact (prev, tokens) equality to prevent hash collisions'],
+    codeKind: 'Real Python (kv/blocks.py:96-109)', file: 'kv/blocks.py', line: '96', depth: 3, phases: ['prefill', 'all'],
+    code: `def match_prefix(self, seq: Sequence) -> None:\n    max_pages = (len(seq.tokens) - 1) // self.page_size\n    for page_idx in range(max_pages):\n        toks = self._page_tokens(seq, page_idx)\n        prev_h, curr_h = self._next_page_hash(seq, toks)\n        page = self.prefix.lookup(curr_h, prev_h, toks)\n        if page is None: break\n        self._attach_cached_page(seq, page, curr_h)\n    seq.n_computed = len(seq.block_table) * self.page_size`, hlLines: [6, 8, 9] },
+
+  { id: 'f_bm_take', tier: 'cpu', kind: 'fn', x: 60, y: 784, w: 204, h: 112,
+    title: 'Grab or Evict Block (L3)', sub: 'Empty left? -> popleft() · Else evict oldest LRU + forget hash!',
+    flow: [['Fast path', 'Pops an unused empty block from free_pages in O(1)'], ['Fallback', 'If empty, evicts oldest idle prompt block & erases its hash'], ['Safety', 'Erasing old hash guarantees future prompts never read stale KV']],
+    vpath: ['Band 2 · BlockManager · L3 take_page() (9 lines)'],
+    inside: ['if self.free_pages: return self.free_pages.popleft()', 'else: page, _ = self.cached.popitem(last=False)', 'self.prefix.forget(page); return page'],
+    codeKind: 'Real Python (kv/blocks.py:59-67 · complete!)', file: 'kv/blocks.py', line: '59', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `def take_page(self) -> int:\n    if self.free_pages:\n        return self.free_pages.popleft()\n    page, _ = self.cached.popitem(last=False)\n    self.prefix.forget(page)\n    return page`, hlLines: [2, 3, 4, 5] },
+
+  { id: 'f_bm_rel', tier: 'cpu', kind: 'fn', x: 60, y: 924, w: 204, h: 86,
+    title: 'Save Full & Release Locks', sub: 'Guards overlap -1 · keeps warm LRU',
+    flow: [['Step done', 'Only hashes pages <= min(n_computed, n_known) (past -1 placeholder!)'], ['User done', 'Decrements ref_count; zero-ref known prompts move to warm LRU']],
+    vpath: ['Band 2 · BlockManager · register_full_pages() & release()'],
+    inside: ['Wait until overlap placeholder resolves before hashing a page', 'On finish/abort/preempt: ref_count[page] -= 1', 'Keep known prefix pages warm in self.cached until evicted'],
+    codeKind: 'Real Python (kv/blocks.py:79-94)', file: 'kv/blocks.py', line: '79', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `def release(self, seq: Sequence) -> None:\n    for page in seq.block_table:\n        self.ref_count[page] -= 1\n        if self.ref_count[page] > 0: continue\n        if self.prefix and self.prefix.knows(page):\n            self.cached[page] = None  # keep warm in LRU!\n        else:\n            self.free_pages.append(page)`, hlLines: [3, 6] },
+
+  { id: 'f_bm_state', tier: 'cpu', kind: 'pool', x: 382, y: 682, w: 374, h: 328,
+    title: 'BlockManager + Sequence Saved State (Host RAM)',
+    sub: '• Empty Blocks (free_pages: 0..3399)\n• Warm Idle Prompts (cached LRU OrderedDict)\n• Active Users / Block (ref_count[3400])\n• Prompt -> Block Directory (PrefixCache)\n• Live Requests (Sequence: tokens, block_table, -1 placeholders)\n\n(Pure CPU integer metadata — 0 K/V floats in RAM!)',
+    flow: [['Stores', 'All persistent CPU bookkeeping surviving across every serving step'], ['Why CPU', 'O(1) Python queues/dicts run while GPU computes the next step']],
+    vpath: ['Band 2 · Persistent State Shelf (blocks.py · prefix.py · request.py)'],
+    inside: ['BlockManager.free_pages & cached (LRU OrderedDict)', 'BlockManager.ref_count[3400] protects shared system prompts', 'PrefixCache bidirectional hash <-> page dict', 'Sequence tracks tokens, n_computed, block_table & in-flight placeholders'],
+    codeKind: 'Class State Fields (blocks.py + request.py)', file: 'kv/blocks.py', line: '23', depth: 2, phases: ['boot', 'prefill', 'decode', 'all'],
+    code: `# BlockManager (kv/blocks.py):\nself.ref_count  = [0] * n_pages\nself.cached     = OrderedDict()      # LRU at front, ref==0 only\nself.free_pages = deque(range(n_pages))\nself.prefix     = PrefixCache()      # hash <-> phys_page\n\n# Sequence (request.py):\n# tokens = [prompt... | generated... | -1 (in-flight placeholder)]`, hlLines: [2, 3, 5, 8] },
+
+  // BAND 3: GPU Execution & VRAM (ModelRunner + CUDA Graphs + Expanded 1 of 28 DecoderLayer + KV Pool + Sampler)
+  { id: 'f_runner', tier: 'vram', kind: 'class', x: 54, y: 1188, w: 206, h: 84,
+    title: '3b. Pick Fast vs Eager', sub: 'Resolves -1 overlap IDs on GPU',
+    flow: [['First', 'Replaces negative overlap placeholders -(slot+1) from GPU future[]'], ['Fast path', 'Decode-only -> replays 1-call CUDA Graph; else eager forward']],
+    vpath: ['Band 3 · GPU VRAM · L3 ModelRunner + resolve_placeholders()'],
+    inside: ['resolve_placeholders() swaps negative IDs using GPU future[] in stream order', 'can_replay(work) checks decode-only & batch <= max bucket', 'Dispatches to DecodeGraphRunner or _forward_eager()'],
+    codeKind: 'Real Python (runner.py:14-18, 107-112)', file: 'runner.py', line: '14', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `def resolve_placeholders(input_ids: Tensor, future: Tensor) -> Tensor:\n    slots = (-input_ids - 1).clamp(min=0)\n    return torch.where(input_ids < 0, future[slots], input_ids)\n\n@torch.inference_mode()\ndef forward(self, work):\n    if self.graph_runner and self.graph_runner.can_replay(work):\n        return self.graph_runner.replay(work)\n    return self._forward_eager(work)`, hlLines: [3, 7, 8] },
+
+  { id: 'f_graphs', tier: 'vram', kind: 'class', x: 304, y: 1188, w: 266, h: 84,
+    title: '3c. Replay GPU Shortcut', sub: '1 call replays 28L · dummy block #3400',
+    flow: [['Does', 'Copies decode IDs into static GPU buffers, pads leftovers to dummy page #3400'], ['Speedup', '1 host launch replays ~2,000 ops (23.67 -> 6.99 ms!)']],
+    vpath: ['Band 3 · GPU VRAM · L3 DecodeGraphRunner.replay()'],
+    inside: ['Pick smallest captured bucket >= active batch size', 'fill() copies active IDs non-blocking; fill_padding() aims extra rows at dummy block', 'graph.replay() executes all 28 layers + Triton + lm_head in 1 call'],
+    codeKind: 'Real Python (graphs.py:158-165)', file: 'graphs.py', line: '158', depth: 3, phases: ['decode', 'all'],
+    code: `def replay(self, work) -> Tensor:\n    size = min(s for s in self.graphs if s >= len(work))\n    self.fill(work)\n    self.fill_padding(len(work), size)  # aims padded rows at dummy page!\n    graph, logits = self.graphs[size]\n    graph.replay()                      # 1 host call = all 28 layers!\n    return logits[:len(work)]`, hlLines: [4, 6, 7] },
+
+  { id: 'f_kvpool', tier: 'vram', kind: 'pool', x: 642, y: 1188, w: 290, h: 242,
+    title: 'Saved Past-Token Memory (KV Pool)',
+    sub: '5.8 GiB in GPU VRAM · [28, 3401, 16, 8, 128] BF16\n• 3,400 usable blocks (54,400 tokens)\n• +1 dummy trash block (#3400) for CUDA Graph padding\n• 1 block = 16 tokens = 1.75 MiB across 28 layers',
+    flow: [['Holds', 'Saved Keys & Values for every past token permanently in VRAM'], ['Writes', 'New tokens scattered in-place via slot_mapping'], ['Reads', 'Triton kernel streams scattered blocks straight into SRAM']],
+    vpath: ['Band 3 · GPU VRAM · PagedKVCache (kv/cache.py)'],
+    inside: ['Pre-allocated at boot (zero serving allocations)', 'write() scatters new [N, 8, 128] K & V via flat slot indices', 'gather() fallback copies scattered pages into temp VRAM (3× slower!)'],
+    codeKind: 'Real Python (kv/cache.py:51-77)', file: 'kv/cache.py', line: '51', depth: 2, phases: ['boot', 'prefill', 'decode', 'all'],
+    code: `def write(self, layer: int, slot_mapping: Tensor, k: Tensor, v: Tensor):\n    k_flat, v_flat = self.flat(layer)\n    k_flat[slot_mapping] = k\n    v_flat[slot_mapping] = v\n\n# Slow fallback only when attn_backend == "gather":\ndef gather(self, layer: int, page_ids: Tensor):\n    k = self.k[layer].index_select(0, page_ids).flatten(0, 1)`, hlLines: [3, 4, 8] },
+
+  // Expanded 1 of 28 Transformer Decoder Layers inside Band 3 (extra vertical room above frame!)
+  { id: 'f_dl_qkv', tier: 'vram', kind: 'fn', x: 66, y: 1364, w: 238, h: 94,
+    title: '4a. Norm + Build Q, K, V + RoPE', sub: 'Reads weights · QK-Norm · writes new K/V',
+    flow: [['Repeats', '28 times per token (1.19 GB weights read -> 2.82 ms floor)'], ['Does', 'Fused RMSNorm -> Q/K/V GEMMs -> per-head QK-Norm -> RoPE -> write KV']],
+    vpath: ['Band 3 · DecoderLayer (×28) · qwen3.py · attention.py · layers.py'],
+    inside: ['input_layernorm via compiled add_rms_norm()', 'q_proj [16×128], k_proj/v_proj [8×128] (GQA 2:1)', 'Qwen3 per-head q_norm & k_norm + shared RotaryEmbedding', 'cache.write() stores new K/V; fresh prompts route to varlen_attn'],
+    codeKind: 'Real Python (model/attention.py:45-60)', file: 'model/attention.py', line: '45', depth: 2, phases: ['prefill', 'decode', 'all'],
+    code: `def project_qkv(self, x, positions):\n    q = self.q_norm(self.q_proj(x).unflatten(-1, (16, 128)))\n    k = self.k_norm(self.k_proj(x).unflatten(-1, (8, 128)))\n    v = self.v_proj(x).unflatten(-1, (8, 128))\n    q, k = self.rope(positions, q, k)\n    return q, k, v`, hlLines: [2, 3, 5] },
+
+  { id: 'f_dl_mlp', tier: 'vram', kind: 'fn', x: 348, y: 1364, w: 246, h: 94,
+    title: '4c. Merge Heads + SwiGLU MLP', sub: 'o_proj -> fused Norm -> MLP -> lm_head',
+    flow: [['In', 'Attention output returned once from fast SRAM (Band 4)'], ['Does', 'Merges 16 heads -> SwiGLU MLP (1024→3072→1024) -> after 28L: word scores']],
+    vpath: ['Band 3 · DecoderLayer (×28) · layers.py & qwen3.py'],
+    inside: ['o_proj flattens [N,16,128] -> [N,1024]', 'post_attention_layernorm (compiled add_rms_norm)', 'MLP: down_proj(silu_mul(gate_proj(x), up_proj(x)))', 'After layer 28: final norm + tied lm_head -> [B, 151936] fp32 logits'],
+    codeKind: 'Real Python (model/qwen3.py + layers.py)', file: 'model/qwen3.py', line: '30', depth: 2, phases: ['prefill', 'decode', 'all'],
+    code: `# Inside DecoderLayer.forward (×28):\nx, residual = self.post_attention_layernorm(x, residual)\nreturn self.mlp(x), residual   # silu_mul fused in SRAM\n\n# After layer 28 (Qwen3ForCausalLM.compute_logits):\nreturn self.lm_head(hidden[batch.last_rows]).float()`, hlLines: [3, 6] },
+
+  { id: 'f_sample', tier: 'vram', kind: 'fn', x: 564, y: 1554, w: 368, h: 128,
+    title: '5. Pick Winning Token on GPU & Async 128 B Return',
+    sub: 'Samples in VRAM · stashes in future[] for Step N+1 · sends 1 ID/user back up over PCIe!',
+    flow: [['In', 'Logits [B, 151936] fp32 (never cross PCIe!)'], ['Does', 'Samples winning ID per user, copies into GPU future[] in same CUDA stream'], ['Out', 'Async DMA copies ~128 B back up across PCIe to Band 2!']],
+    vpath: ['Band 3 · GPU VRAM · L3 sampler.py + engine.py (start_copy)'],
+    inside: ['sample(): vectorized argmax for greedy; top_p_filter + multinomial for temp>0', 'runner.remember(tokens) copies [R] into GPU future[0..R-1]', 'start_copy() queues non_blocking D2H into pinned CPU RAM + cuda.Event'],
+    codeKind: 'Real Python (sampler.py:25-36 + engine.py:127-131)', file: 'sampler.py', line: '25', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `# sampler.py (stays 100% on GPU — zero .item() sync!):\ntokens = logits.argmax(dim=-1)\nfor row, seq in enumerate(seqs):\n    if seq.req.temperature > 0:\n        tokens[row] = sample_one(logits[row], temp, top_p, seq.generator)\n\n# engine.py (stash on GPU + fire async 128 B pinned D2H):\nslots = self.runner.remember(tokens)\nhost, done = start_copy(tokens)`, hlLines: [2, 8, 9] },
+
+  // BAND 4: GPU On-Chip SRAM (Unfolded 55-line Triton Kernel + torch.compile Fused Ops)
+  { id: 'f_tr1', tier: 'sram', kind: 'fn', x: 66, y: 1854, w: 246, h: 102,
+    title: '4b-1. Load Query Once', sub: 'Pinned in ~10 TB/s SRAM for whole loop',
+    flow: [['Reads', 'Loads Query tile once into SRAM (2 paired Q heads share every KV block!)'], ['Inits', 'Sets FP32 running_max, running_exp_sum & running_out in registers']],
+    vpath: ['Band 4 · L3 Triton Kernel · Stage 1 (Lines 88–95)'],
+    inside: ['Grid = (B, 8 KV heads, cdiv(max_q, BLOCK_Q))', 'Pack GQA pair (2h, 2h+1) along rows to double K/V reuse', 'Load q_tile once & init FP32 accumulators'],
+    codeKind: 'Real Triton Kernel (paged_attention.py:88-95)', file: 'kernels/paged_attention.py', line: '88', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `q_tile = tl.load(q_ptrs, mask=valid_row[:, None], other=0.0)\nrunning_max = tl.full([BLOCK_Q * GQA_GROUP_SIZE], float("-inf"), tl.float32)\nrunning_exp_sum = tl.zeros([BLOCK_Q * GQA_GROUP_SIZE], tl.float32)\nrunning_out = tl.zeros([BLOCK_Q * GQA_GROUP_SIZE, HEAD_DIM], tl.float32)`, hlLines: [1, 2, 4] },
+
+  { id: 'f_tr2', tier: 'sram', kind: 'fn', x: 372, y: 1854, w: 270, h: 102,
+    title: '4b-2. Stream 64 Keys Directly', sub: 'Looks up block_table[req, key>>4] in-kernel!',
+    flow: [['Zero copy!', 'Translates scattered GPU page IDs right inside the kernel'], ['Computes', 'Tiny [16/32 × 64] score tile stays 100% on chip & applies causal mask']],
+    vpath: ['Band 4 · L3 Triton Kernel · Stage 2 (Lines 99–108)'],
+    inside: ['PAGE_SIZE=16 is tl.constexpr -> key // 16 compiles to bit-shift key >> 4', 'Read scattered k_tile directly from k_pool into SRAM', 'tl.dot(q_tile, k_tile.T) * scale + causal mask'],
+    codeKind: 'Real Triton Kernel (paged_attention.py:99-108)', file: 'kernels/paged_attention.py', line: '99', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `for k_start in range(0, max_key_pos, BLOCK_K):\n    key_pos = k_start + tl.arange(0, BLOCK_K)\n    phys_page = tl.load(block_tables_ptr + req * stride_bt + key_pos // 16)\n    kv_off = phys_page * stride_p + (key_pos % 16) * stride_o + head * stride_h\n    k_tile = tl.load(k_pool_ptr + kv_off[:, None] + dims[None, :])\n    scores = tl.dot(q_tile, tl.trans(k_tile)) * scale\n    scores = tl.where((key_pos[None, :] <= q_abs_pos[:, None]), scores, float("-inf"))`, hlLines: [3, 5, 6] },
+
+  { id: 'f_tr3', tier: 'sram', kind: 'fn', x: 696, y: 1854, w: 236, h: 102,
+    title: '4b-3. Online Softmax (Loop)', sub: 'Rescales sum + V tile in FP32 regs',
+    flow: [['Key trick', 'Never writes huge N×N score table to slow VRAM!'], ['Loops', 'Streams 64 matching V vectors directly into SRAM, rescales running_out & repeats']],
+    vpath: ['Band 4 · L3 Triton Kernel · Stage 3 (Lines 110–117)'],
+    inside: ['new_max = max(running_max, rowmax(scores))', 'rescale = exp(running_max - new_max)', 'Stream v_tile directly into SRAM & accumulate running_out'],
+    codeKind: 'Real Triton Kernel (paged_attention.py:110-117)', file: 'kernels/paged_attention.py', line: '110', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `    new_max = tl.maximum(running_max, tl.max(scores, axis=1))\n    attn_weights = tl.exp(scores - new_max[:, None])\n    rescale = tl.exp(running_max - new_max)\n    running_exp_sum = running_exp_sum * rescale + tl.sum(attn_weights, axis=1)\n    v_tile = tl.load(v_pool_ptr + kv_off[:, None] + dims[None, :])\n    running_out = running_out * rescale[:, None] + tl.dot(attn_weights.to(v_tile.dtype), v_tile)\n    running_max = new_max`, hlLines: [3, 5, 6] },
+
+  { id: 'f_tr4', tier: 'sram', kind: 'fn', x: 66, y: 2020, w: 468, h: 92,
+    title: '4b-4. Divide Once & Write Final Attention Output Back to VRAM',
+    sub: '1 clean write instead of PyTorch gather()\'s 3× VRAM traffic (58.5 -> 1,306.6 tok/s!)',
+    flow: [['After loop', 'Divides FP32 accumulator once by final softmax denominator'], ['Out', 'Stores BF16 result back to Band 3 (Merge Heads & MLP)']],
+    vpath: ['Band 4 · L3 Triton Kernel · Stage 4 (Lines 120–122)'],
+    inside: ['final_out = running_out / running_exp_sum', 'Single tl.store() back to VRAM (zero intermediate writes!)'],
+    codeKind: 'Real Triton Kernel (paged_attention.py:120-122)', file: 'kernels/paged_attention.py', line: '120', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `final_out = running_out / running_exp_sum[:, None]\ntl.store(out_ptrs, final_out.to(out_ptr.dtype.element_ty), mask=valid_row[:, None])`, hlLines: [1, 2] },
+
+  { id: 'f_compile', tier: 'sram', kind: 'fn', x: 576, y: 2020, w: 356, h: 92,
+    title: '⚡ torch.compile Fused Math in SRAM',
+    sub: 'add_rms_norm · rms_norm · rope · silu_mul (6.66 -> 4.80 ms/tok!)',
+    flow: [['What', '4 small math ops merged into single Inductor-generated Triton kernels'], ['Why', 'Keeps intermediate results in SRAM instead of 4–7 VRAM round-trips/layer']],
+    vpath: ['Band 4 · L3 model/ops.py (torch.compile)'],
+    inside: ['Compiled once per process & shared across all 28 layers', 'emulate_precision_casts=True preserves exact BF16 HF parity', 'Boosts burst speed 1,431 -> 1,740.9 tok/s (58.5× naive!)'],
+    codeKind: 'Real Python (model/ops.py:51-82)', file: 'model/ops.py', line: '51', depth: 3, phases: ['prefill', 'decode', 'all'],
+    code: `torch._inductor.config.emulate_precision_casts = True\nwrap = lambda fn: torch.compile(fn, fullgraph=True)\n_compiled = SimpleNamespace(\n    rms_norm=wrap(rms_norm), add_rms_norm=wrap(add_rms_norm),\n    rope=wrap(rope), silu_mul=wrap(silu_mul),\n)`, hlLines: [1, 2, 4, 5] },
+
+  { id: 'f_fresh_note', tier: 'sram', kind: 'fn', x: 66, y: 2152, w: 866, h: 78,
+    title: 'Smart Fresh-Prompt Split (in model/attention.py)',
+    sub: 'Cached / decoding users run the Triton kernel above · brand-new 0-cached prompts route to FlashAttention varlen_attn for exact HF BF16 prefill parity!',
+    flow: [['Why split', 'Fresh prompts have no scattered KV history yet'], ['Benefit', 'Matches Hugging Face BF16 rounding (0 greedy mismatches across 17 prompts!)']],
+    vpath: ['Band 4 · model/attention.py · triton_attention()'],
+    inside: ['Scheduler sorts cached users first, fresh prompts last', 'Cached slice -> paged_attention() Triton kernel', 'Fresh slice -> varlen_attn() FlashAttention'],
+    codeKind: 'Real Python (model/attention.py:120-134)', file: 'model/attention.py', line: '120', depth: 3, phases: ['prefill', 'all'],
+    code: `if n_paged:\n    parts.append(paged_attention(q[:rows], k_pool, v_pool, block_tables[:n], ...))\nif rows < q.shape[0]:\n    parts.append(varlen_attn(q[rows:], k[rows:], v[rows:], cu_fresh, ...))`, hlLines: [2, 4] },
+];
+
+const FLAT_EDGES = [
+  { id: 'fe_b0', from: 'f_cfg', to: 'f_disk', label: 'Config', dashed: true, bend: 0, offY: -44, phases: ['boot', 'all'],
+    flow: [['Boot step', 'Passes Qwen3 snapshot directory & BF16 dtype to weight loader']], vpath: ['Boot Flow'], inside: ['load_engine() -> load_model()'], codeKind: 'Boot', file: 'engine.py', line: '199', code: `load_model(find_model_dir(config.model_id), config.dtype)`, hlLines: [1] },
+  { id: 'fe_b1', from: 'f_disk', to: 'f_boot_kv', label: '1.19 GB -> VRAM', dashed: true, bend: 0, offY: -44, phases: ['boot', 'all'],
+    flow: [['Boot step', 'Weights land in VRAM first; remaining VRAM sizes the KV pool']], vpath: ['Boot Flow'], inside: ['pages_that_fit() measures remaining free VRAM'], codeKind: 'Boot', file: 'runner.py', line: '45', code: `n_pages = pages_that_fit(model.cfg, 16, bf16, ...)`, hlLines: [1] },
+  { id: 'fe_b2', from: 'f_boot_kv', to: 'f_boot_cg', label: 'Freeze ptrs', dashed: true, bend: 0, offY: -44, phases: ['boot', 'all'],
+    flow: [['Boot step', 'Static DecodeBuffers + dummy block #3400 enable graph capture']], vpath: ['Boot Flow'], inside: ['DecodeGraphRunner.capture()'], codeKind: 'Capture', file: 'graphs.py', line: '140', code: `self.buffers = make_buffers(max(buckets), max_pages, device)`, hlLines: [1] },
+
+  { id: 'fe_u1', from: 'f_user', to: 'f_http', step: '1', label: 'Prompt text', bend: -10, offY: -10, phases: ['prefill', 'all'],
+    flow: [['From User (Blue)', 'HTTP POST prompt arrives at FastAPI server']], vpath: ['HTTP In'], inside: ['POST /v1/chat/completions'], codeKind: 'HTTP', file: 'server.py', line: '255', code: `POST /v1/chat/completions`, hlLines: [1] },
+  { id: 'fe_u2', from: 'f_http', to: 'f_tok', label: 'Text', bend: 0, offY: -22, phases: ['prefill', 'all'],
+    flow: [['Inside Thread 1 (Amber)', 'Passes messages/prompt string to tokenizer']], vpath: ['Tokenize'], inside: ['apply_chat_template()'], codeKind: 'Encode', file: 'server.py', line: '258', code: `tokenizer.apply_chat_template(...)`, hlLines: [1] },
+  { id: 'fe_u3', from: 'f_tok', to: 'f_enq', label: 'IDs', bend: 0, offY: -22, phases: ['prefill', 'all'],
+    flow: [['Inside Thread 1 (Amber)', 'Integer prompt_ids ready to validate & enqueue']], vpath: ['Enqueue'], inside: ['serve_request()'], codeKind: 'IDs', file: 'server.py', line: '223', code: `req = make_request(body, prompt_ids, ...)`, hlLines: [1] },
+  { id: 'fe_q',  from: 'f_enq', to: 'f_qread', step: '2', label: 'Prompt token IDs (thread-safe queue)', bend: 0, offX: 0, offY: -8, phases: ['prefill', 'all'],
+    flow: [['Thread 1 -> Thread 2 (Amber)', 'Lock-free queue handoff of Request + callback']], vpath: ['Thread Handoff'], inside: ['commands.put(("add", req, sink))'], codeKind: 'Queue', file: 'server.py', line: '47', code: `self.commands.put(("add", req, sink))`, hlLines: [1] },
+
+  { id: 'fe_s1', from: 'f_qread', to: 'f_sched', label: 'Step', bend: 0, offY: -22, phases: ['prefill', 'decode', 'all'],
+    flow: [['Inside Thread 2 (Amber)', 'Calls Engine.step() -> Scheduler.schedule()']], vpath: ['Step'], inside: ['engine.step()'], codeKind: 'Call', file: 'engine.py', line: '173', code: `plan = self.scheduler.schedule()`, hlLines: [1] },
+  { id: 'fe_s2', from: 'f_sched', to: 'f_pack', label: 'Work', bend: 0, offY: -22, phases: ['prefill', 'decode', 'all'],
+    flow: [['Inside Thread 2 (Amber)', 'Hands scheduled decode + prefill work list to 1D packer']], vpath: ['Plan'], inside: ['work = plan.decode + plan.prefill'], codeKind: 'Plan', file: 'scheduler.py', line: '11', code: `work = plan.decode + plan.prefill`, hlLines: [1] },
+  { id: 'fe_bm1',from: 'f_sched', to: 'f_bm_match', label: 'Check prompt reuse', bend: -12, offX: 44, offY: -6, phases: ['prefill', 'all'],
+    flow: [['Scheduler -> BlockManager (Amber)', 'Checks if incoming prompt blocks already live in VRAM']], vpath: ['Prefix Lookup'], inside: ['blocks.match_prefix(seq)'], codeKind: 'Prefix', file: 'scheduler.py', line: '121', code: `self.blocks.match_prefix(seq)`, hlLines: [1] },
+  { id: 'fe_bm2',from: 'f_bm_match', to: 'f_bm_state', label: 'Lookup & pin', bend: 0, offY: -12, phases: ['prefill', 'all'],
+    flow: [['Reads & updates state (Amber)', 'Looks up hash chain & un-evicts matching blocks']], vpath: ['State Op'], inside: ['prefix.lookup() + cached.pop()'], codeKind: 'State', file: 'kv/blocks.py', line: '103', code: `self.prefix.lookup(curr_h, prev_h, toks)`, hlLines: [1] },
+  { id: 'fe_bm3',from: 'f_bm_take', to: 'f_bm_state', label: 'Pop / evict LRU', bend: 0, offY: -12, phases: ['prefill', 'decode', 'all'],
+    flow: [['Updates state (Amber)', 'Pops free_pages first, else evicts oldest cached block']], vpath: ['State Op'], inside: ['free_pages.popleft() or cached.popitem(False)'], codeKind: 'State', file: 'kv/blocks.py', line: '63', code: `free_pages.popleft() or cached.popitem(last=False)`, hlLines: [1] },
+  { id: 'fe_bm4',from: 'f_bm_rel', to: 'f_bm_state', label: 'Count-- -> LRU', bend: 0, offY: -12, phases: ['prefill', 'decode', 'all'],
+    flow: [['Updates state (Amber)', 'Drops ref_count & keeps hashed prompt blocks warm']], vpath: ['State Op'], inside: ['ref_count[page] -= 1'], codeKind: 'State', file: 'kv/blocks.py', line: '86', code: `self.ref_count[page] -= 1`, hlLines: [1] },
+
+  { id: 'fe_h2d',from: 'f_pack', to: 'f_runner', step: '3', label: 'Cross PCIe ↓: ONLY ~2 KB batch IDs', bend: -26, dashed: true, offX: -24, offY: -14, phases: ['prefill', 'decode', 'all'],
+    flow: [['CPU Amber -> GPU VRAM', 'Only tiny integer IDs & block numbers cross PCIe!']], vpath: ['PCIe H2D'], inside: ['Non-blocking copy into GPU VRAM / DecodeBuffers'], codeKind: 'FlatBatch H2D', file: 'batch.py', line: '117', code: `FlatBatch(input_ids, positions, slot_mapping, block_tables)`, hlLines: [1] },
+
+  { id: 'fe_g1', from: 'f_runner', to: 'f_graphs', label: 'Decode', bend: 0, offY: -22, phases: ['decode', 'all'],
+    flow: [['Inside VRAM (Green)', 'Decode-only step takes 1-call CUDA Graph shortcut']], vpath: ['Fast Path'], inside: ['graph_runner.can_replay(work)'], codeKind: 'Branch', file: 'runner.py', line: '110', code: `if self.graph_runner.can_replay(work):`, hlLines: [1] },
+  { id: 'fe_g2', from: 'f_runner', to: 'f_dl_qkv', label: 'Prefill chunks', bend: -8, offX: -48, offY: -12, phases: ['prefill', 'all'],
+    flow: [['Inside VRAM (Green)', 'Variable prompt chunks run packed eager forward']], vpath: ['Eager Path'], inside: ['_forward_eager(work)'], codeKind: 'Eager', file: 'runner.py', line: '112', code: `return self._forward_eager(work)`, hlLines: [1] },
+  { id: 'fe_g3', from: 'f_graphs', to: 'f_dl_qkv', label: '1-call replay (28L)', bend: 8, offX: 54, offY: -8, phases: ['decode', 'all'],
+    flow: [['Inside VRAM (Green)', 'Replays all 28 layers + Triton + lm_head in 1 host call']], vpath: ['Graph Replay'], inside: ['graph.replay()'], codeKind: 'Replay', file: 'graphs.py', line: '164', code: `graph.replay()`, hlLines: [1] },
+  { id: 'fe_kvw',from: 'f_dl_qkv', to: 'f_kvpool', label: 'Write new K & V', bend: -14, offX: 88, offY: -10, phases: ['prefill', 'decode', 'all'],
+    flow: [['Inside VRAM (Green)', 'Scatters new token K & V into assigned physical slots']], vpath: ['KV Write'], inside: ['cache.write(layer, slot_mapping, k, v)'], codeKind: 'Write', file: 'kv/cache.py', line: '57', code: `k_flat[slot_mapping] = k; v_flat[slot_mapping] = v`, hlLines: [1] },
+
+  { id: 'fe_to_s',from: 'f_dl_qkv', to: 'f_tr1', step: '4', label: 'Query Q -> SRAM ↓', bend: -10, offX: -28, offY: -6, phases: ['prefill', 'decode', 'all'],
+    flow: [['VRAM Green -> SRAM', 'Loads Query tile once into ~10 TB/s on-chip SRAM']], vpath: ['VRAM -> SRAM'], inside: ['tl.load(q_ptrs) once per program'], codeKind: 'SRAM Load', file: 'kernels/paged_attention.py', line: '90', code: `q_tile = tl.load(q_ptrs)`, hlLines: [1] },
+  { id: 'fe_kv_s',from: 'f_kvpool', to: 'f_tr2', label: 'Direct KV -> SRAM ↓', bend: -14, offX: -36, offY: 6, phases: ['prefill', 'decode', 'all'],
+    flow: [['VRAM Green -> SRAM', 'Reads 64 past keys directly via block_table (no gather copy!)']], vpath: ['Direct Scattered Read'], inside: ['Zero temp VRAM allocation!'], codeKind: 'Direct Read', file: 'kernels/paged_attention.py', line: '105', code: `k_tile = tl.load(k_pool + phys_page * stride + off)`, hlLines: [1] },
+
+  { id: 'fe_t1', from: 'f_tr1', to: 'f_tr2', label: 'q_tile', bend: 0, offY: -22, phases: ['prefill', 'decode', 'all'],
+    flow: [['Inside SRAM (Purple)', 'Query stays on chip across every 64-key chunk']], vpath: ['SRAM Tile'], inside: ['Reused by 2 paired GQA Q heads'], codeKind: 'SRAM', file: 'kernels/paged_attention.py', line: '106', code: `scores = tl.dot(q_tile, tl.trans(k_tile)) * scale`, hlLines: [1] },
+  { id: 'fe_t2', from: 'f_tr2', to: 'f_tr3', label: 'Scores', bend: 0, offY: -22, phases: ['prefill', 'decode', 'all'],
+    flow: [['Inside SRAM (Purple)', 'Tiny score tile stays inside registers for online softmax']], vpath: ['SRAM Tile'], inside: ['Never writes N×N score matrix to VRAM'], codeKind: 'SRAM', file: 'kernels/paged_attention.py', line: '110', code: `new_max = tl.maximum(running_max, tl.max(scores, axis=1))`, hlLines: [1] },
+  { id: 'fe_t3', from: 'f_tr3', to: 'f_tr4', label: 'Loop done', bend: 14, offY: 14, phases: ['prefill', 'decode', 'all'],
+    flow: [['Inside SRAM (Purple)', 'Hands final FP32 accumulator to divide & store once']], vpath: ['Loop Exit'], inside: ['Single normalization after all KV chunks'], codeKind: 'SRAM', file: 'kernels/paged_attention.py', line: '120', code: `final_out = running_out / running_exp_sum[:, None]`, hlLines: [1] },
+  { id: 'fe_back',from: 'f_tr4', to: 'f_dl_mlp', label: '1× write to VRAM ↑', bend: -10, offX: 52, offY: -6, phases: ['prefill', 'decode', 'all'],
+    flow: [['SRAM Purple -> VRAM', 'Stores final attention result once back to Band 3 (Merge & MLP)']], vpath: ['SRAM -> VRAM'], inside: ['tl.store(out_ptrs, final_out.to(bf16))'], codeKind: 'Store', file: 'kernels/paged_attention.py', line: '122', code: `tl.store(out_ptrs, final_out.to(out_ptr.dtype.element_ty))`, hlLines: [1] },
+
+  { id: 'fe_samp',from: 'f_dl_mlp', to: 'f_sample', step: '5', label: 'After 28L: 151k scores', bend: 10, offX: 72, offY: -8, phases: ['prefill', 'decode', 'all'],
+    flow: [['Inside VRAM (Green)', 'Final vocabulary scores stay strictly inside GPU VRAM']], vpath: ['Logits'], inside: ['lm_head(hidden[last_rows]).float()'], codeKind: 'Logits', file: 'model/qwen3.py', line: '114', code: `logits = self.lm_head(hidden[batch.last_rows]).float()`, hlLines: [1] },
+  { id: 'fe_d2h', from: 'f_sample', to: 'f_collect', step: '6', label: 'Cross PCIe ↑: 1 token ID (128 B)', bend: 30, dashed: true, offX: -94, offY: -10, phases: ['prefill', 'decode', 'all'],
+    flow: [['GPU Green -> CPU Pinned RAM', 'Async DMA sends just ~128 B up across PCIe while GPU already runs N+1!']], vpath: ['PCIe Async D2H'], inside: ['Pinned host copy + cuda.Event'], codeKind: 'InFlight D2H', file: 'engine.py', line: '36', code: `host.copy_(tokens, non_blocking=True)`, hlLines: [1] },
+
+  { id: 'fe_ret1',from: 'f_collect', to: 'f_detok', label: 'Winning token ID ↑', bend: 14, offX: 52, offY: -14, phases: ['prefill', 'decode', 'all'],
+    flow: [['Thread 2 -> Thread 1 (Amber)', 'Delivers resolved token ID to user\'s asyncio queue']], vpath: ['Deliver'], inside: ['loop.call_soon_threadsafe(...)'], codeKind: 'TokenEvent', file: 'server.py', line: '92', code: `sink(TokenEvent(seq.req.req_id, token, seq.finished))`, hlLines: [1] },
+  { id: 'fe_ret2',from: 'f_detok', to: 'f_sse', label: 'UTF-8 word', bend: 0, offY: 20, phases: ['prefill', 'decode', 'all'],
+    flow: [['Inside Thread 1 (Amber)', 'Safe UTF-8 delta string ready for SSE']], vpath: ['Detokenize'], inside: ['reply.chunk(event)'], codeKind: 'Delta', file: 'server.py', line: '128', code: `delta = self.detok.add(event.token_id)`, hlLines: [1] },
+  { id: 'fe_ret3',from: 'f_sse', to: 'f_user', step: '6', label: 'Stream word', bend: 10, offY: 16, phases: ['prefill', 'decode', 'all'],
+    flow: [['CPU Amber -> User', 'Streams finished word live over HTTP SSE!']], vpath: ['SSE Out'], inside: ['yield sse(reply.chunk(event))'], codeKind: 'SSE', file: 'server.py', line: '193', code: `yield sse(reply.chunk(event))`, hlLines: [1] },
+];
+
+// Complete index of ALL 19 Python source files in inference_ladder/ (D14)
+const ALL_19_FILES = [
+  { path: '__init__.py',               lines: 1,   tier: 'cpu',  node: 'f_cfg',      role: 'Package root marker' },
+  { path: 'config.py',                 lines: 60,  tier: 'disk', node: 'f_cfg',      role: 'EngineConfig flags & CLI parser' },
+  { path: 'request.py',                lines: 128, tier: 'cpu',  node: 'f_bm_state', role: 'Request, TokenEvent, Sequence & -1 placeholders' },
+  { path: 'server.py',                 lines: 282, tier: 'cpu',  node: 'f_http',     role: 'FastAPI routes, EngineThread, Detokenizer & SSE' },
+  { path: 'engine.py',                 lines: 202, tier: 'cpu',  node: 'f_collect',  role: 'Unified step loop, overlap launch/collect & pinned D2H' },
+  { path: 'scheduler.py',              lines: 166, tier: 'cpu',  node: 'f_sched',    role: 'Continuous batching, 512-tok chunks & preemption' },
+  { path: 'batch.py',                  lines: 121, tier: 'cpu',  node: 'f_pack',     role: 'Zero-padding 1D FlatBatch packer & slot_of()' },
+  { path: 'kv/__init__.py',            lines: 0,   tier: 'cpu',  node: 'f_bm_state', role: 'KV subpackage marker' },
+  { path: 'kv/blocks.py',              lines: 146, tier: 'cpu',  node: 'f_bm_take',  role: 'BlockManager: free list, LRU cache, ref_count & take_page()' },
+  { path: 'kv/prefix.py',              lines: 76,  tier: 'cpu',  node: 'f_bm_match', role: 'Chained 16-token PrefixCache with collision verification' },
+  { path: 'kv/cache.py',               lines: 115, tier: 'vram', node: 'f_kvpool',   role: 'Pre-allocated 5.8 GiB PagedKVCache VRAM pool' },
+  { path: 'runner.py',                 lines: 118, tier: 'vram', node: 'f_runner',   role: 'ModelRunner, GPU future[] buffer & placeholder resolve' },
+  { path: 'graphs.py',                 lines: 175, tier: 'vram', node: 'f_graphs',   role: 'Bucketed CUDA Graphs, static DecodeBuffers & dummy page' },
+  { path: 'sampler.py',                lines: 83,  tier: 'vram', node: 'f_sample',   role: 'On-GPU greedy argmax & per-request top-p RNG sampler' },
+  { path: 'model/__init__.py',         lines: 1,   tier: 'vram', node: 'f_dl_qkv',   role: 'Model subpackage marker' },
+  { path: 'model/config.py',           lines: 39,  tier: 'disk', node: 'f_cfg',      role: 'ModelConfig, HF cache locator & EOS ID loader' },
+  { path: 'model/loader.py',           lines: 47,  tier: 'disk', node: 'f_disk',     role: 'Safetensors weight streaming & tied embeddings' },
+  { path: 'model/qwen3.py',            lines: 128, tier: 'vram', node: 'f_dl_mlp',   role: 'Qwen3ForCausalLM, 28× DecoderLayer & compiled op swap' },
+  { path: 'model/attention.py',        lines: 134, tier: 'vram', node: 'f_dl_qkv',   role: 'GQA QK-Norm projection, paged_dispatch & fresh split' },
+  { path: 'model/layers.py',           lines: 67,  tier: 'vram', node: 'f_dl_mlp',   role: 'RMSNorm, shared RotaryEmbedding & SwiGLU MLP modules' },
+  { path: 'model/ops.py',              lines: 83,  tier: 'sram', node: 'f_compile',  role: '4 torch.compile SRAM-fused elementwise math ops' },
+  { path: 'kernels/__init__.py',       lines: 1,   tier: 'sram', node: 'f_tr1',      role: 'Kernels subpackage marker' },
+  { path: 'kernels/paged_attention.py',lines: 164, tier: 'sram', node: 'f_tr2',      role: 'In-place @triton.jit paged FlashAttention kernel' },
+];
+
+const GUIDED_STEPS = [
+  { id: 0, badge: 'Step ① of 6', title: 'START: User Sends a Prompt -> Turn Text into Numbers',
+    nodes: ['client', 'api'], edges: ['e_user_in'],
+    text: 'A user sends a prompt over HTTP (Blue arrow from User). CPU Thread 1 splits the text into integer token IDs — human text stops here; everything inside the engine speaks numbers only.' },
+  { id: 1, badge: 'Step ② of 6', title: 'Choose Who Runs Next & Check for Reusable Prompts',
+    nodes: ['api', 'engine', 'kv_meta'], edges: ['e_cmd', 'e_meta'],
+    text: 'All CPU-sourced arrows are Amber: Thread 2 checks the Memory Map for matching 16-token prompt blocks (warm TTFT 35.1 ms!), reserves GPU block IDs, and packs active users tightly with zero padding.' },
+  { id: 2, badge: 'Step ③ of 6', title: 'Send Only Tiny Integer IDs (~2 KB) Across PCIe to GPU',
+    nodes: ['engine', 'gpu_exec'], edges: ['e_h2d'],
+    text: 'Only ~2 KB of integer token IDs and block numbers cross PCIe into the Green GPU VRAM slab! All 1.19 GB of weights and 5.8 GiB of KV cache already stay permanently on GPU.' },
+  { id: 3, badge: 'Step ④ of 6', title: 'Run 28 Layers & Look Up Past Context Inside Fast SRAM',
+    nodes: ['gpu_exec', 'kv_vram', 'gpu_sram'], edges: ['e_exec_sram', 'e_kv_io'],
+    text: 'Green arrows flow from VRAM into Purple SRAM: decode replays 1-call CUDA Graphs while Triton reads scattered KV blocks directly into ~10+ TB/s SRAM with online softmax (no 3× gather copy!).' },
+  { id: 4, badge: 'Step ⑤ of 6', title: 'Pick the Winning Token on GPU & Send 128 B Up Over PCIe',
+    nodes: ['gpu_sram', 'gpu_sample', 'engine'], edges: ['e_sram_samp', 'e_d2h'],
+    text: 'Purple arrow writes 151k word scores to VRAM (never crossing PCIe!). GPU picks 1 winning ID per user, stashes a copy in GPU future[] for Step N+1, and sends just ~128 B back up over PCIe.' },
+  { id: 5, badge: 'Step ⑥ of 6', title: 'Stream Next Word While GPU Already Computes Token N+1!',
+    nodes: ['engine', 'api', 'client', 'kv_meta'], edges: ['e_tok', 'e_user_out', 'e_meta'],
+    text: 'While the GPU is ALREADY running the next token, CPU collects the arrived ID, saves newly filled prompt blocks into the cache, turns the ID into clean UTF-8 text, and streams it to the User!' },
+];
+
+const PHASES = [
+  { id: 'all',     label: 'All Flows',        note: 'Full picture: one-time Startup (red dashed), Forward ①→⑤, and Token Reply ⑥. Scroll down to see every step unfolded!' },
+  { id: 'boot',    label: '0. Server Boot',   note: 'Runs ONCE at startup: copies 1.19 GB weights from Disk into VRAM, allocates the 5.8 GiB KV pool, and captures 10 CUDA Graphs. Zero disk reads during chat!' },
+  { id: 'prefill', label: '1. Prompt Prefill',note: 'First-word path (compute-bound, sets TTFT): checks reusable prompt blocks -> chunks prompts to 512 tokens -> saves new KV blocks -> emits 1st word!' },
+  { id: 'decode',  label: '2. Decode Loop',   note: 'Fast repeating loop (memory-bound, sets TPOT): 1-call CUDA Graph replay + Triton direct VRAM->SRAM read + Async Overlap (GPU runs N+1 while 128 B returns)!' },
+];
+
+/* ============================================================================
+ * 5. APPLICATION STATE & LIVE BENCHMARK METRICS
+ * ========================================================================== */
+const state = {
+  flat2D: false,
+  phase: 'all',
+  guidedStep: 0,   // D5 (1A): starts on Step ①! (Overridden to -1 on deep-link hash)
+  p4Tab: 'auto',
+  pinned: null,    // { scope: 'l0'|'flat', type: 'node'|'edge', item }
+  hovered: null,
+  flags: { triton: true, prefix: true, graphs: true, overlap: true, compile: true }
+};
+
+function computeMetrics() {
+  const f = state.flags;
+  const ttft = f.prefix ? 'warm 35.1 ms' : (f.compile ? '66.1 ms' : f.overlap ? '76.6 ms' : f.graphs ? '78.0 ms' : f.triton ? '87.8 ms' : '96.2 ms');
+  if (!f.triton)  return { tpot: '26.44 ms/tok', tput: '58.5 tok/s', ttft, warn: 'Triton OFF: gather() temp copies thrash CUDA allocator & disable CUDA Graphs!', bad: true };
+  if (!f.graphs)  return { tpot: '23.53 ms/tok', tput: '1,306.6 tok/s', ttft, warn: 'CUDA Graphs OFF: CPU yells ~2,000 tiny kernel launches every decode step!', bad: true };
+  if (!f.overlap) return { tpot: '6.99 ms/tok',  tput: '1,374.4 tok/s', ttft, warn: 'Overlap OFF: CPU waits synchronously on Step N before queueing Step N+1.', bad: false };
+  if (!f.compile) return { tpot: '6.66 ms/tok',  tput: '1,431.2 tok/s', ttft, warn: 'torch.compile OFF: RMSNorm, RoPE & SwiGLU do 4–7 extra VRAM round-trips/layer.', bad: false };
+  return { tpot: '4.80 ms/tok', tput: '1,740.9 tok/s', ttft, warn: null, bad: false };
+}
+
+function onFlagChange() {
+  state.flags.triton  = document.getElementById('flag-triton').checked;
+  state.flags.prefix  = document.getElementById('flag-prefix').checked;
+  state.flags.graphs  = document.getElementById('flag-graphs').checked;
+  state.flags.overlap = document.getElementById('flag-overlap').checked;
+  state.flags.compile = document.getElementById('flag-compile').checked;
+  // EngineConfig.__post_init__ invariant: cuda_graphs requires attn_backend="triton"
+  if (!state.flags.triton && state.flags.graphs) {
+    state.flags.graphs = false;
+    document.getElementById('flag-graphs').checked = false;
+  }
+  renderAll();
+}
+
+function toggleTheme() {
+  document.documentElement.classList.toggle('dark');
+  const dark = document.documentElement.classList.contains('dark');
+  document.getElementById('theme-btn').textContent = dark ? '☀' : '☾';
+  try { localStorage.setItem('elv-explorer-theme', dark ? 'dark' : 'light'); } catch (_) {}
+}
+function toggleFlat2D() { state.flat2D = !state.flat2D; renderAll(); }
+function setPhase(p) { state.phase = p; state.guidedStep = -1; renderAll(); }
+function setGuided(i) { state.guidedStep = i; state.phase = 'all'; renderAll(); }
+function stepGuided(d) {
+  if (state.guidedStep < 0) setGuided(d > 0 ? 0 : GUIDED_STEPS.length - 1);
+  else { const n = state.guidedStep + d; setGuided(n < 0 || n >= GUIDED_STEPS.length ? -1 : n); }
+}
+function unpin() { state.pinned = null; renderRightPanel(); applyHighlights(); }
+
+function scrollToBand(bandKey) {
+  const y = BAND_Y[bandKey] ?? 0;
+  scrollToSvgY(y);
+}
+function scrollToSvgY(svgY) {
+  const wrap = document.getElementById('flat-wrap');
+  const svg = document.getElementById('svg-flat');
+  const rect = wrap.getBoundingClientRect();
+  const scale = svg.getBoundingClientRect().height / 2320;
+  window.scrollTo({ top: Math.max(0, window.scrollY + rect.top + svgY * scale - 165), behavior: 'smooth' });
+}
+
+function focusFlatNode(nodeId) {
+  const n = FLAT_NODES.find(x => x.id === nodeId);
+  if (!n) return;
+  state.guidedStep = -1;
+  state.phase = 'all';
+  state.pinned = { scope: 'flat', type: 'node', item: n };
+  state.p4Tab = 'auto';
+  renderAll();
+  scrollToSvgY(Math.max(0, n.y - 70));
+}
+
+function copyDeepLink() {
+  if (!state.pinned) return;
+  const url = `${location.origin}${location.pathname}#node=${encodeURIComponent(state.pinned.item.id)}`;
+  if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+  history.replaceState(null, '', '#node=' + encodeURIComponent(state.pinned.item.id));
+  const btn = document.getElementById('btn-copy-link');
+  btn.textContent = 'Copied ✓';
+  setTimeout(() => { btn.textContent = 'Link'; }, 1200);
+}
+
+/* ============================================================================
+ * 6. HARDWARE-TINTED NODE & SOURCE-COLORED EDGE RENDERERS (D4, D15, D16)
+ * ========================================================================== */
+function drawTintedNode(svg, scope, n, idx, extruded) {
+  const hw = HW[n.tier];
+  const g = svgEl('g', { class: 'node-hit', 'data-scope': scope, 'data-node-id': n.id }, svg);
+  const r = n.kind === 'fn' ? 18 : (n.kind === 'client' ? 14 : 10);
+
+  const isWarn = ((n.id === 'gpu_sram' || n.id === 'f_tr2') && !state.flags.triton)
+              || (n.id === 'f_compile' && !state.flags.compile)
+              || (n.id === 'f_graphs' && !state.flags.graphs)
+              || (n.id === 'f_bm_match' && !state.flags.prefix);
+  const fill = isWarn ? '#fee2e2' : hw.tint;
+  const stroke = isWarn ? '#dc2626' : '#1e1e1e';
+  const accent = isWarn ? '#dc2626' : hw.stroke;
+
+  if (extruded) svgEl('rect', { x: n.x + 4.5, y: n.y + 5.5, width: n.w, height: n.h, rx: r, fill: 'rgba(30,30,30,0.11)' }, g);
+  svgEl('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: r, fill }, g);
+
+  if (n.kind === 'class') {
+    svgEl('rect', { x: n.x + 2, y: n.y + 5, width: 5, height: n.h - 10, rx: 2.5, fill: accent, opacity: 0.72 }, g);
+  }
+  if (n.kind === 'pool') {
+    svgEl('ellipse', { cx: n.x + n.w / 2, cy: n.y + 9, rx: n.w / 2 - 6, ry: 5.5, fill: 'rgba(255,255,255,0.48)', stroke: accent, 'stroke-width': 1, 'stroke-dasharray': '4 2' }, g);
+  }
+
+  sketchRectPaths(n.x, n.y, n.w, n.h, r, 210 + idx * 29, 0.95).forEach((d, p) => {
+    svgEl('path', { d, fill: 'none', 'data-role': 'outline', 'data-pass': p, stroke, 'stroke-width': p === 0 ? 1.8 : 0.95, opacity: p === 0 ? 1 : 0.62 }, g);
+  });
+
+  if (scope === 'l0' && n.targetBand) {
+    svgEl('text', { x: n.x + n.w - 10, y: n.y + 15, 'text-anchor': 'end', class: 'mono', 'font-size': 10, 'font-weight': '700', fill: accent }, g).textContent = '↓';
+  }
+
+  const cx = n.x + n.w / 2, maxW = n.w - 18;
+  if (n.sub && n.sub.includes('\n')) {
+    svgEl('text', { x: cx, y: n.y + 27, 'text-anchor': 'middle', class: 'hand', 'font-size': 14, 'font-weight': '700', fill: '#1e1e1e' }, g).textContent = n.title;
+    let y = n.y + 54;
+    n.sub.split('\n').forEach(raw => {
+      if (!raw.trim()) { y += 8; return; }
+      wrapWords(raw, Math.floor(maxW / 6.3), 2).forEach(line => {
+        svgEl('text', { x: n.x + 16, y, class: 'hand', 'font-size': 12, fill: '#334155' }, g).textContent = line;
+        y += 20;
+      });
+      y += 6;
+    });
+  } else {
+    const tLines = wrapWords(n.title, Math.max(12, Math.floor(maxW / 7.3)), 2);
+    const sLines = wrapWords(n.sub || '', Math.max(14, Math.floor(maxW / 5.9)), 2);
+    const totalH = tLines.length * 15.5 + sLines.length * 13 + 3;
+    let curY = n.y + (n.h - totalH) / 2 + 12;
+    tLines.forEach(line => { svgEl('text', { x: cx, y: curY, 'text-anchor': 'middle', class: 'hand', 'font-size': tLines.length > 1 ? 12.6 : 13.5, 'font-weight': '700', fill: '#1e1e1e' }, g).textContent = line; curY += 15; });
+    curY += 1;
+    sLines.forEach(line => { svgEl('text', { x: cx, y: curY, 'text-anchor': 'middle', class: 'hand', 'font-size': 10.8, fill: '#334155' }, g).textContent = line; curY += 12.8; });
+  }
+
+  g.addEventListener('mouseenter', ev => onHover(scope, 'node', n, ev));
+  g.addEventListener('mousemove', ev => moveTip(ev));
+  g.addEventListener('mouseleave', onLeave);
+  g.addEventListener('click', ev => {
+    ev.stopPropagation();
+    state.pinned = { scope, type: 'node', item: n };
+    state.p4Tab = 'auto';
+    renderRightPanel();
+    applyHighlights();
+    if (scope === 'l0' && n.targetFlat) {
+      const fn = FLAT_NODES.find(x => x.id === n.targetFlat);
+      if (fn) scrollToSvgY(Math.max(0, fn.y - 75));
+      else if (n.targetBand) scrollToBand(n.targetBand);
+    }
+  });
+}
+
+function drawSourceColoredEdge(svg, labelLayer, scope, e, nodeMap, idx, arrowOverride = null, animated = false) {
+  const a = nodeMap[e.from], b = nodeMap[e.to];
+  if (!a || !b) return;
+
+  // STRICT RULE (D15): Edge ALWAYS inherits its SOURCE node's hardware tier color!
+  let color = HW[a.tier].stroke;
+  let label = e.label;
+  let dashed = !!e.dashed;
+
+  if ((e.id === 'e_kv_io' || e.id === 'fe_kv_s') && !state.flags.triton) { color = '#dc2626'; label = '3× slow VRAM copy!'; dashed = true; }
+  if ((e.id === 'e_h2d' || e.id === 'fe_h2d') && !state.flags.graphs) { color = '#dc2626'; label = '~2,000 tiny launches!'; }
+  if ((e.id === 'e_d2h' || e.id === 'fe_d2h') && !state.flags.overlap) { label = 'CPU waits on token'; }
+  if ((e.id === 'e_meta' || e.id === 'fe_bm1') && !state.flags.prefix) { label = 'Assign blocks (prefix OFF)'; }
+
+  let x1, y1, x2, y2, bend = e.bend || 0, tLbl = 0.5, ox = e.offX || 0, oy = e.offY || 0;
+  if (arrowOverride) {
+    ({ x1, y1, x2, y2, bend = bend, tLbl = 0.5 } = arrowOverride);
+  } else {
+    const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+    if (Math.abs(bx - ax) > Math.abs(by - ay)) {
+      x1 = bx > ax ? a.x + a.w : a.x; y1 = ay; x2 = bx > ax ? b.x : b.x + b.w; y2 = by;
+    } else {
+      x1 = ax; y1 = by > ay ? a.y + a.h : a.y; x2 = bx; y2 = by > ay ? b.y : b.y + b.h;
+    }
+  }
+
+  const arrow = sketchCurveArrow(x1, y1, x2, y2, bend, 610 + idx * 17, tLbl, ox, oy);
+  const g = svgEl('g', { class: 'edge-hit', 'data-scope': scope, 'data-edge-id': e.id }, svg);
+  svgEl('path', { d: arrow.path, fill: 'none', stroke: 'transparent', 'stroke-width': 18 }, g);
+  svgEl('path', { d: arrow.path, fill: 'none', stroke: color, 'data-role': 'edge-line', 'stroke-width': 2.1, 'stroke-dasharray': dashed ? '6 4' : null, class: animated ? 'edge-flow' : '' }, g);
+  svgEl('path', { d: arrow.head, fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+
+  // Boxless floating handwritten caption with subtle paper halo (D4)
+  const lg = svgEl('g', { class: 'edge-hit', 'data-scope': scope, 'data-edge-id': e.id }, labelLayer);
+  const fullLbl = (e.step ? `(${e.step}) ` : '') + label;
+  svgEl('text', { x: arrow.lx, y: arrow.ly + 4, 'text-anchor': 'middle', class: 'hand edge-halo', 'data-role': 'edge-text', 'font-size': 11.6, 'font-weight': '700', fill: color }, lg).textContent = fullLbl;
+
+  [g, lg].forEach(el => {
+    el.addEventListener('mouseenter', ev => onHover(scope, 'edge', e, ev));
+    el.addEventListener('mousemove', ev => moveTip(ev));
+    el.addEventListener('mouseleave', onLeave);
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      state.pinned = { scope, type: 'edge', item: e };
+      state.p4Tab = 'auto';
+      renderRightPanel();
+      applyHighlights();
+    });
+  });
+}
+
+/* ============================================================================
+ * 7. DRAW L0 MAP & FULL UNFOLDED 2.5D BLUEPRINT
+ * ========================================================================== */
+function renderL0Svg() {
+  const svg = document.getElementById('svg-l0'); svg.innerHTML = '';
+  const m = computeMetrics(), use2D = state.flat2D;
+
+  svgEl('text', { x: 20, y: 26, class: 'hand', 'font-size': 19.5, 'font-weight': '700', fill: '#1e1e1e' }, svg).textContent =
+    'How One Prompt Turns into Streamed Words (Big Picture)';
+  svgEl('text', { x: 20, y: 44, class: 'hand', 'font-size': 12.2, fill: '#475569' }, svg).textContent =
+    'Start at User ① and step through, or click any box to jump straight into its unfolded blueprint below ↓';
+
+  if (m.warn) {
+    svgEl('rect', { x: 580, y: 8, width: 422, height: 30, rx: 8, fill: '#fee2e2', stroke: '#dc2626', 'stroke-width': 1.4, 'stroke-dasharray': '5 3' }, svg);
+    svgEl('text', { x: 592, y: 27, class: 'hand', 'font-size': 11.8, 'font-weight': '700', fill: '#991b1b' }, svg).textContent = '⚠ ' + m.warn;
+  }
+
+  if (!use2D) {
+    drawIsoSlab(svg, 190, 68, 755, 118, 46, 11, 'cpu',  'CPU MEMORY (RAM)', 'Host & Pinned RAM · zero locks', 11);
+    svgEl('line', { x1: 184, y1: 218, x2: 996, y2: 218, stroke: '#64748b', 'stroke-width': 2.0, 'stroke-dasharray': '8 6' }, svg);
+    svgEl('text', { x: 92, y: 222, 'text-anchor': 'middle', class: 'hand edge-halo', 'font-size': 12, 'font-weight': '700', fill: '#475569' }, svg).textContent = 'PCIe · Tiny IDs Only';
+    drawIsoSlab(svg, 190, 238, 755, 122, 46, 12, 'vram', 'GPU MEMORY (VRAM)', '12 GB · 422.4 GB/s measured', 22);
+    drawIsoSlab(svg, 190, 396, 755, 110, 46, 12, 'sram', 'GPU ON-CHIP CACHE (SRAM)', '~10+ TB/s · ultra-fast tiles', 33);
+  } else {
+    [
+      { x: 166, y: 66, w: 204, h: 454, hw: 'cpu',  t: 'Web Server · Thread 1', s: 'Text <-> token IDs' },
+      { x: 376, y: 66, w: 236, h: 454, hw: 'cpu',  t: 'Engine · Thread 2',     s: 'Single CPU thread' },
+      { x: 644, y: 66, w: 362, h: 454, hw: 'vram', t: 'GPU · RTX 4070 SUPER',  s: '12 GB VRAM + On-Chip SRAM' },
+    ].forEach((z, i) => {
+      const c = HW[z.hw];
+      svgEl('rect', { x: z.x, y: z.y, width: z.w, height: z.h, rx: 14, fill: c.slab }, svg);
+      svgEl('path', { d: sketchRectPaths(z.x, z.y, z.w, z.h, 14, 100 + i * 13, 0.9)[0], fill: 'none', stroke: c.stroke, 'stroke-width': 1.5, 'stroke-dasharray': '7 5' }, svg);
+      svgEl('text', { x: z.x + 12, y: z.y + 21, class: 'hand', 'font-size': 13.5, 'font-weight': '700', fill: c.text }, svg).textContent = z.t;
+      svgEl('text', { x: z.x + 12, y: z.y + 36, class: 'hand', 'font-size': 11, fill: c.text }, svg).textContent = z.s;
+    });
+    svgEl('line', { x1: 628, y1: 72, x2: 628, y2: 522, stroke: '#64748b', 'stroke-width': 2.1, 'stroke-dasharray': '9 6' }, svg);
+    svgEl('text', { x: 628, y: 64, 'text-anchor': 'middle', class: 'hand edge-halo', 'font-size': 12, 'font-weight': '700', fill: '#475569' }, svg).textContent = 'PCIe';
+  }
+
+  const nodeMap = {};
+  L0_NODES.forEach(n => { nodeMap[n.id] = { ...n, ...(use2D ? n.pos2d : n.pos25d) }; });
+  const lblLayer = svgEl('g', {}, svg);
+
+  L0_EDGES.forEach((e, idx) => {
+    const a = nodeMap[e.from], b = nodeMap[e.to];
+    let ov = null;
+    if (!use2D) {
+      if (e.id === 'e_user_in') ov = { x1: a.x + a.w, y1: a.y + 20, x2: b.x, y2: b.y + 22, bend: -12 };
+      else if (e.id === 'e_user_out') ov = { x1: a.x, y1: a.y + 60, x2: b.x + b.w, y2: b.y + 60, bend: -12 };
+      else if (e.id === 'e_boot') ov = { x1: a.x + a.w, y1: a.y + 38, x2: b.x, y2: b.y + 42, bend: 10 };
+      else if (e.id === 'e_cmd') ov = { x1: a.x + a.w, y1: a.y + 22, x2: b.x, y2: b.y + 22, bend: -8 };
+      else if (e.id === 'e_tok') ov = { x1: a.x, y1: a.y + 60, x2: b.x + b.w, y2: b.y + 60, bend: -8 };
+      else if (e.id === 'e_meta') ov = { x1: a.x + a.w, y1: a.y + 40, x2: b.x, y2: b.y + 40, bend: 0 };
+      else if (e.id === 'e_h2d') ov = { x1: a.x + 48, y1: a.y + a.h, x2: b.x + 146, y2: b.y, bend: -20, tLbl: 0.48 };
+      else if (e.id === 'e_d2h') ov = { x1: a.x + 84, y1: a.y, x2: b.x + 182, y2: b.y + b.h, bend: 22, tLbl: 0.50 };
+      else if (e.id === 'e_exec_sram') ov = { x1: a.x + 126, y1: a.y + a.h, x2: b.x + 74, y2: b.y, bend: -12 };
+      else if (e.id === 'e_kv_io') ov = { x1: a.x + 104, y1: a.y + a.h, x2: b.x + 216, y2: b.y, bend: 0 };
+      else if (e.id === 'e_sram_samp') ov = { x1: a.x + 350, y1: a.y, x2: b.x + 82, y2: b.y + b.h, bend: 12 };
+    }
+    const anim = state.guidedStep >= 0 && GUIDED_STEPS[state.guidedStep].edges.includes(e.id);
+    drawSourceColoredEdge(svg, lblLayer, 'l0', e, nodeMap, idx, ov, anim);
+  });
+
+  Object.values(nodeMap).forEach((n, idx) => drawTintedNode(svg, 'l0', n, idx, !use2D));
+  svg.appendChild(lblLayer);
+}
+
+function renderFlatSvg() {
+  const svg = document.getElementById('svg-flat'); svg.innerHTML = '';
+
+  FLAT_SLABS.forEach((s, i) => drawIsoSlab(svg, s.x, s.y, s.w, s.h, 36, 12, s.hw, s.title, s.sub, 50 + i * 17));
+
+  // Unfolded Class Sub-Frames (L2 + L3 clearly demarcated inside their hardware slab!)
+  [
+    { x: 46, y: 652, w: 726, h: 374, stroke: HW.cpu.stroke,  title: 'UNFOLDED CLASS (L2+L3): BlockManager + PrefixCache' },
+    { x: 46, y: 1326, w: 572, h: 150, stroke: HW.vram.stroke, title: 'UNFOLDED CLASS (L2): 1 of 28 Decoder Layers' },
+    { x: 46, y: 1832, w: 904, h: 300, stroke: HW.sram.stroke, title: 'UNFOLDED GPU KERNELS (L3): Triton Paged Attn + torch.compile' },
+  ].forEach((b, i) => {
+    svgEl('path', { d: sketchRectPaths(b.x, b.y, b.w, b.h, 12, 310 + i * 19, 0.9)[0], fill: 'rgba(255,255,255,0.42)', stroke: b.stroke, 'stroke-width': 1.35, 'stroke-dasharray': '6 4' }, svg);
+    svgEl('text', { x: b.x + 12, y: b.y + 18, class: 'mono', 'font-size': 10.2, 'font-weight': '700', fill: b.stroke }, svg).textContent = b.title;
+  });
+
+  // Dramatic PCIe Hardware Boundary between Band 2 (CPU) and Band 3 (GPU VRAM)
+  svgEl('line', { x1: 24, y1: 1102, x2: 992, y2: 1102, stroke: '#475569', 'stroke-width': 2.4, 'stroke-dasharray': '10 7' }, svg);
+  svgEl('text', { x: 510, y: 1106, 'text-anchor': 'middle', class: 'hand edge-halo', 'font-size': 13.5, 'font-weight': '700', fill: '#334155' }, svg).textContent =
+    '═════════ PCIe BUS (CPU RAM ⇄ GPU VRAM · Only Tiny Integer IDs Cross!) ═════════';
+
+  const nodeMap = Object.fromEntries(FLAT_NODES.map(n => [n.id, n]));
+  const lblLayer = svgEl('g', {}, svg);
+
+  FLAT_EDGES.forEach((e, idx) => {
+    const a = nodeMap[e.from], b = nodeMap[e.to];
+    let ov = null;
+    if (e.id === 'fe_u1') ov = { x1: a.x + a.w, y1: a.y + 30, x2: b.x, y2: b.y + 38, bend: -10 };
+    else if (e.id === 'fe_ret3') ov = { x1: a.x, y1: a.y + 38, x2: b.x + b.w, y2: b.y + 130, bend: 10 };
+    else if (e.id === 'fe_q') {
+      // Clean elbow corridor in the empty y=482 strip between Band 1 & Band 2 (zero box crossings!)
+      const c = HW[a.tier].stroke;
+      const d = `M ${(a.x + a.w / 2).toFixed(1)} ${(a.y + a.h).toFixed(1)} L ${(a.x + a.w / 2).toFixed(1)} 482 L ${(b.x + b.w / 2).toFixed(1)} 482 L ${(b.x + b.w / 2).toFixed(1)} ${b.y.toFixed(1)}`;
+      const g = svgEl('g', { class: 'edge-hit', 'data-scope': 'flat', 'data-edge-id': e.id }, svg);
+      svgEl('path', { d, fill: 'none', stroke: 'transparent', 'stroke-width': 18 }, g);
+      svgEl('path', { d, fill: 'none', stroke: c, 'data-role': 'edge-line', 'stroke-width': 2.2 }, g);
+      const bx = b.x + b.w / 2, by = b.y;
+      svgEl('path', { d: `M ${(bx - 6).toFixed(1)} ${(by - 8).toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)} L ${(bx + 6).toFixed(1)} ${(by - 8).toFixed(1)}`, fill: 'none', stroke: c, 'stroke-width': 2.2, 'stroke-linecap': 'round' }, g);
+      const lg = svgEl('g', { class: 'edge-hit', 'data-scope': 'flat', 'data-edge-id': e.id }, lblLayer);
+      svgEl('text', { x: 480, y: 486, 'text-anchor': 'middle', class: 'hand edge-halo', 'data-role': 'edge-text', 'font-size': 11.8, 'font-weight': '700', fill: c }, lg).textContent = '(2) Prompt token IDs (thread-safe queue)';
+      [g, lg].forEach(el => {
+        el.addEventListener('mouseenter', ev => onHover('flat', 'edge', e, ev));
+        el.addEventListener('mousemove', ev => moveTip(ev));
+        el.addEventListener('mouseleave', onLeave);
+        el.addEventListener('click', ev => { ev.stopPropagation(); state.pinned = { scope: 'flat', type: 'edge', item: e }; renderRightPanel(); applyHighlights(); });
+      });
+      return;
+    }
+    else if (e.id === 'fe_h2d') ov = { x1: a.x + 100, y1: a.y + a.h, x2: b.x + 115, y2: b.y, bend: -24, tLbl: 0.80 };
+    else if (e.id === 'fe_d2h') ov = { x1: a.x + a.w - 36, y1: a.y, x2: b.x + b.w - 32, y2: b.y + b.h, bend: 24, tLbl: 0.62 };
+    else if (e.id === 'fe_to_s') ov = { x1: a.x + 88, y1: a.y + a.h, x2: b.x + 88, y2: b.y, bend: -8, tLbl: 0.56 };
+    else if (e.id === 'fe_kv_s') ov = { x1: a.x + 28, y1: a.y + a.h, x2: b.x + 178, y2: b.y, bend: -16, tLbl: 0.62 };
+    else if (e.id === 'fe_back') ov = { x1: a.x + 310, y1: a.y, x2: b.x + 88, y2: b.y + b.h, bend: -10, tLbl: 0.44 };
+    else if (e.id === 'fe_ret1') ov = { x1: a.x + 36, y1: a.y, x2: b.x + b.w, y2: b.y + 42, bend: -12, tLbl: 0.56 };
+    else if (e.id === 'fe_samp') ov = { x1: a.x + a.w, y1: a.y + a.h - 14, x2: b.x + 80, y2: b.y, bend: 12, tLbl: 0.5 };
+    drawSourceColoredEdge(svg, lblLayer, 'flat', e, nodeMap, idx, ov, false);
+  });
+
+  FLAT_NODES.forEach((n, idx) => drawTintedNode(svg, 'flat', n, idx, true));
+  svg.appendChild(lblLayer);
+}
+
+/* ============================================================================
+ * 8. SIMPLE-ENGLISH BULLET HOVER POPUP + PATTERN-4 STICKY RIGHT PANEL (D9, D13)
+ * ========================================================================== */
+function onHover(scope, type, item, ev) {
+  state.hovered = { scope, type, item };
+  const tip = document.getElementById('hover-tip');
+  document.getElementById('tip-title').textContent = item.title || item.label;
+  const rows = item.flow || [];
+  const accent = item.tier ? HW[item.tier].stroke : '#2563eb';
+  document.getElementById('tip-bullets').innerHTML = rows.map(([k, v], i) => `
+    <div class="tip-row">
+      <span style="flex-shrink:0;font-weight:700;color:${accent};">${i === 0 ? '▸' : (i === rows.length - 1 ? '→' : '•')}</span>
+      <span><strong>${escHtml(k)}:</strong> ${escHtml(v)}</span>
+    </div>`).join('');
+  tip.classList.add('visible');
+  moveTip(ev);
+  applyHighlights();
+  if (!state.pinned) renderRightPanel();
+}
+
+function moveTip(ev) {
+  const tip = document.getElementById('hover-tip');
+  let left = ev.clientX + 16, top = ev.clientY + 14;
+  if (left + 308 > window.innerWidth) left = Math.max(8, ev.clientX - 308);
+  if (top + 155 > window.innerHeight) top = Math.max(8, ev.clientY - 160);
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+
+function onLeave() {
+  state.hovered = null;
+  document.getElementById('hover-tip').classList.remove('visible');
+  applyHighlights();
+  if (!state.pinned) renderRightPanel();
+}
+
+function applyScopeHighlights(svgId, scope, nodes, edges) {
+  const svg = document.getElementById(svgId);
+  if (!svg) return;
+  let activeNodes = null, activeEdges = null, ghost = false;
+
+  if (state.hovered && state.hovered.scope === scope) {
+    activeNodes = new Set(); activeEdges = new Set();
+    if (state.hovered.type === 'node') {
+      activeNodes.add(state.hovered.item.id);
+      edges.forEach(e => { if (e.from === state.hovered.item.id || e.to === state.hovered.item.id) { activeEdges.add(e.id); activeNodes.add(e.from); activeNodes.add(e.to); } });
+    } else {
+      activeEdges.add(state.hovered.item.id);
+      activeNodes.add(state.hovered.item.from); activeNodes.add(state.hovered.item.to);
+    }
+  } else if (scope === 'l0' && state.guidedStep >= 0) {
+    const gs = GUIDED_STEPS[state.guidedStep];
+    activeNodes = new Set(gs.nodes); activeEdges = new Set(gs.edges); ghost = true;
+  } else if (state.phase !== 'all') {
+    activeNodes = new Set(nodes.filter(n => n.phases.includes(state.phase)).map(n => n.id));
+    activeEdges = new Set(edges.filter(e => e.phases.includes(state.phase)).map(e => e.id));
+  }
+
+  svg.querySelectorAll('[data-node-id]').forEach(el => {
+    const id = el.getAttribute('data-node-id');
+    const isDim = activeNodes && !activeNodes.has(id);
+    const isSel = state.pinned?.scope === scope && state.pinned.type === 'node' && state.pinned.item.id === id;
+    el.classList.toggle('dimmed', !!isDim && !ghost);
+    el.classList.toggle('soft-ghost', !!isDim && ghost);
+    el.querySelectorAll('[data-role="outline"]').forEach(p => {
+      p.setAttribute('stroke', isSel ? '#2563eb' : '#1e1e1e');
+      p.setAttribute('stroke-width', isSel ? '2.9' : (p.getAttribute('data-pass') === '0' ? '1.8' : '0.95'));
+    });
+  });
+
+  svg.querySelectorAll('[data-edge-id]').forEach(el => {
+    const id = el.getAttribute('data-edge-id');
+    const isDim = activeEdges && !activeEdges.has(id);
+    const isSel = state.pinned?.scope === scope && state.pinned.type === 'edge' && state.pinned.item.id === id;
+    el.classList.toggle('dimmed', !!isDim && !ghost);
+    el.classList.toggle('soft-ghost', !!isDim && ghost);
+    const line = el.querySelector('[data-role="edge-line"]');
+    if (line) line.setAttribute('stroke-width', (isSel || (activeEdges && activeEdges.has(id))) ? '3.1' : '2.1');
+    const lbl = el.querySelector('[data-role="edge-text"]');
+    if (lbl) { lbl.classList.toggle('edge-halo-sel', isSel); lbl.classList.toggle('edge-halo', !isSel); }
+  });
+}
+
+function applyHighlights() {
+  applyScopeHighlights('svg-l0', 'l0', L0_NODES, L0_EDGES);
+  applyScopeHighlights('svg-flat', 'flat', FLAT_NODES, FLAT_EDGES);
+}
+
+function renderRightPanel() {
+  const body = document.getElementById('right-panel-body');
+  const titleEl = document.getElementById('panel-title');
+  const pinBadge = document.getElementById('pin-badge');
+  const unpinBtn = document.getElementById('btn-unpin');
+  const copyBtn = document.getElementById('btn-copy-link');
+  const active = state.pinned || state.hovered;
+
+  if (state.pinned) {
+    pinBadge.textContent = 'Pinned';
+    pinBadge.style.background = 'rgba(59, 130, 246, 0.14)';
+    pinBadge.style.color = 'var(--link)';
+    unpinBtn.style.display = 'inline-flex';
+    copyBtn.style.display = 'inline-flex';
+  } else {
+    pinBadge.textContent = active ? 'Live on hover · click to pin' : 'Hover any box or arrow';
+    pinBadge.style.background = 'var(--card-muted)';
+    pinBadge.style.color = 'var(--muted)';
+    unpinBtn.style.display = 'none';
+    copyBtn.style.display = 'none';
+  }
+
+  if (!active) {
+    titleEl.textContent = 'Under the Hood';
+    body.innerHTML = `
+      <div class="step-list">
+        <div class="step-item"><span class="step-num">1</span><span>Press <strong>Next Step ▶</strong> on the left to trace one prompt from User → CPU → PCIe → GPU VRAM → Fast SRAM and back.</span></div>
+        <div class="step-item"><span class="step-num">2</span><span><strong>Hover</strong> any box or arrow for an instant simple-English summary; <strong>click</strong> to pin its exact code and GitHub link here.</span></div>
+        <div class="step-item"><span class="step-num">3</span><span><strong>Scroll down</strong> (or click any L0 box) to inspect every hardware tier, stateful class, and Triton SRAM kernel unfolded end-to-end.</span></div>
+        <div class="step-item"><span class="step-num">4</span><span>Toggle <strong>Optimizations</strong> above to watch bottlenecks and real RTX 4070 SUPER numbers react live!</span></div>
+      </div>
+      <div class="muted" style="font-size:11.5px;">
+        Keyboard shortcuts: <span class="kbd">→</span> / <span class="kbd">Space</span> next step · <span class="kbd">←</span> previous step · <span class="kbd">Esc</span> unpin.
+      </div>`;
+    return;
+  }
+
+  const item = active.item;
+  const name = item.title || item.label;
+  titleEl.textContent = name;
+  const depth = item.depth ?? 1;
+  const tab = state.p4Tab === 'auto' ? (depth >= 3 ? 'code' : 'flow') : state.p4Tab;
+  const ghUrl = item.file ? `${GITHUB_BASE}${item.file}#L${item.line || 1}` : null;
+  const lines = (item.code || '').split('\n');
+  const hl = new Set(item.hlLines || []);
+
+  const vpathHtml = (item.vpath || []).map((p, i) => `
+    <div style="padding-left:${i * 10}px;font-size:11.5px;display:flex;align-items:center;gap:5px;">
+      <span class="muted">${i === 0 ? '●' : '↳'}</span>
+      <span style="${i === item.vpath.length - 1 ? 'font-weight:600;background:var(--card-muted);padding:1px 6px;border-radius:5px;' : 'color:var(--muted);'}">${escHtml(p)}</span>
+    </div>`).join('');
+
+  body.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      ${vpathHtml}
+    </div>
+    <div class="tab-bar">
+      <button onclick="state.p4Tab='flow';renderRightPanel();" class="tab-btn ${tab === 'flow' ? 'active' : ''}">Inside Flow (Visual)</button>
+      <button onclick="state.p4Tab='code';renderRightPanel();" class="tab-btn ${tab === 'code' ? 'active' : ''}">${depth >= 3 ? 'Real Python / Triton' : 'Pseudocode / Code'}</button>
+    </div>
+    ${tab === 'flow' ? `
+      <div class="step-list">
+        ${(item.inside || (item.flow || []).map(x => x.join(': '))).map((s, i) => `
+          <div class="step-item"><span class="step-num">${i + 1}</span><span>${escHtml(s)}</span></div>`).join('')}
+      </div>` : `
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div class="row" style="font-size:11.5px;">
+          <span class="muted" style="font-weight:600;">${escHtml(item.codeKind || 'Code')}</span>
+          ${ghUrl ? `<a href="${ghUrl}" target="_blank" rel="noreferrer" class="mono">${escHtml(item.file)}:${item.line} ↗</a>` : ''}
+        </div>
+        <div class="code-box mono">${lines.map((ln, idx) => `<span class="${hl.has(idx + 1) ? 'code-hl' : 'block'}"><span style="user-select:none;opacity:0.4;margin-right:8px;">${String(idx + 1).padStart(2, ' ')}</span>${escHtml(ln) || ' '}</span>`).join('')}</div>
+      </div>`}
+    ${item.targetBand && active.scope === 'l0' ? `
+      <button onclick="focusFlatNode('${item.targetFlat || ''}')" class="btn btn-primary" style="justify-content:center;">Jump into unfolded view below ↓</button>` : ''}`;
+}
+
+function renderFilesGrid() {
+  document.getElementById('files-grid').innerHTML = ALL_19_FILES.filter(f => !f.path.endsWith('__init__.py')).map(f => {
+    const c = HW[f.tier];
+    return `
+      <div class="file-card" onclick="focusFlatNode('${f.node}')">
+        <div class="row" style="margin-bottom:3px;">
+          <span class="mono" style="font-size:11.5px;font-weight:600;">${escHtml(f.path)}</span>
+          <span class="pill" style="background:${c.tint};border-color:${c.stroke};color:${c.text};padding:1px 6px;font-size:10px;">${c.name.split(' ')[0]} · ${f.lines}L</span>
+        </div>
+        <div class="muted" style="font-size:11.5px;line-height:1.35;">${escHtml(f.role)}</div>
+      </div>`;
+  }).join('');
+}
+
+function renderAll() {
+  const m = computeMetrics();
+  const tpotEl = document.getElementById('m-tpot');
+  const tputEl = document.getElementById('m-tput');
+  tpotEl.textContent = m.tpot;
+  tputEl.textContent = m.tput;
+  document.getElementById('m-ttft').textContent = m.ttft;
+  tpotEl.className = 'metric-pill ' + (m.bad ? 'metric-warn' : 'metric-good');
+  tputEl.className = 'metric-pill ' + (m.bad ? 'metric-warn' : 'metric-blue');
+
+  document.getElementById('phase-bar').innerHTML = `<span class="muted" style="font-size:11.5px;font-weight:600;">Lifecycle:</span>` +
+    PHASES.map(p => `<button onclick="setPhase('${p.id}')" class="btn btn-sm ${state.phase === p.id && state.guidedStep < 0 ? 'btn-primary' : ''}">${p.label}</button>`).join('');
+
+  const gOn = state.guidedStep >= 0;
+  document.getElementById('guided-controls').innerHTML = `
+    <button onclick="stepGuided(-1)" class="btn btn-sm">◀ Prev</button>
+    <button onclick="stepGuided(1)" class="btn btn-sm btn-primary">
+      ${gOn ? (state.guidedStep === 5 ? 'Finish -> Explore All ✓' : `Next Step ▶ (${state.guidedStep + 1}/6)`) : '▶ Replay Step-by-Step ①'}
+    </button>
+    ${gOn ? `<button onclick="setGuided(-1)" class="btn btn-sm">Explore Full Map</button>` : ''}`;
+
+  document.getElementById('guided-dots').innerHTML = GUIDED_STEPS.map(s =>
+    `<button onclick="setGuided(${s.id})" class="step-dot ${state.guidedStep === s.id ? 'active' : ''}" title="${escHtml(s.title)}">${s.id + 1}</button>`
+  ).join('');
+
+  document.getElementById('btn-2d-toggle').textContent = state.flat2D ? '⬡ 2.5D Strata' : '▭ Flatten to 2D';
+
+  document.getElementById('l0-narration').innerHTML = gOn
+    ? `<span class="pill" style="background:var(--primary);border-color:var(--primary);color:var(--primary-fg);margin-right:6px;">${GUIDED_STEPS[state.guidedStep].badge}</span><strong>${GUIDED_STEPS[state.guidedStep].title}:</strong> ${GUIDED_STEPS[state.guidedStep].text}`
+    : `<strong>${PHASES.find(x => x.id === state.phase).label}:</strong> ${PHASES.find(x => x.id === state.phase).note}`;
+
+  renderL0Svg();
+  renderFlatSvg();
+  applyHighlights();
+  renderRightPanel();
+}
+
+/* ============================================================================
+ * 9. URL HASH DEEP-LINKING (#node=..., #band=..., #step=1..6) & INIT
+ * ========================================================================== */
+function applyInitialHash() {
+  const hash = location.hash.replace(/^#/, '');
+  if (!hash) return;
+  const params = new URLSearchParams(hash);
+  if (params.has('step')) {
+    const s = Number(params.get('step')) - 1;
+    if (s >= 0 && s < GUIDED_STEPS.length) state.guidedStep = s;
+    return;
+  }
+  if (params.has('band')) {
+    state.guidedStep = -1;
+    setTimeout(() => scrollToBand(params.get('band')), 80);
+    return;
+  }
+  if (params.has('node')) {
+    const id = params.get('node');
+    const fn = FLAT_NODES.find(x => x.id === id);
+    const ln = L0_NODES.find(x => x.id === id);
+    state.guidedStep = -1;
+    if (fn) {
+      state.pinned = { scope: 'flat', type: 'node', item: fn };
+      setTimeout(() => scrollToSvgY(Math.max(0, fn.y - 75)), 80);
+    } else if (ln) {
+      state.pinned = { scope: 'l0', type: 'node', item: ln };
+    }
+  }
+}
+
+try {
+  const saved = localStorage.getItem('elv-explorer-theme');
+  if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    document.documentElement.classList.add('dark');
+    document.getElementById('theme-btn').textContent = '☀';
+  }
+} catch (_) {}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.node-hit, .edge-hit, .file-card, aside, button, a, input, label') && state.pinned) unpin();
+});
+window.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && state.pinned) unpin();
+  if ((ev.key === 'ArrowRight' || ev.key === ' ') && state.guidedStep >= 0 && !ev.target.closest('button, input')) {
+    ev.preventDefault(); stepGuided(1);
+  }
+  if (ev.key === 'ArrowLeft' && state.guidedStep >= 0) {
+    ev.preventDefault(); stepGuided(-1);
+  }
+});
+
+renderFilesGrid();
+applyInitialHash();
+renderAll();
+</script>
+</body>
+</html>

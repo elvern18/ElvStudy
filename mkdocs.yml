@@ -84,6 +84,7 @@ extra_javascript:
 nav:
   - Inference Ladder:
       - inference-ladder/README.md
+      - Interactive Explorer ↗: https://elvern18.github.io/ElvStudy/inference-ladder/explorer.html
       - 1. Introduction: inference-ladder/01-introduction.md
       - 2. Paged KV Cache: inference-ladder/02-paged-kv-cache.md
       - 3. Continuous Batching & Chunked Prefill: inference-ladder/03-scheduling-and-packing.md

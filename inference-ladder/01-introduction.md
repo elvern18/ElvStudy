@@ -52,7 +52,7 @@ In practice, the server splits cleanly into three zones across CPU and GPU:
 
 ![System architecture](images/01-system-architecture.png)
 
-*System architecture*
+*System architecture · [Open Interactive 2.5D Explorer ↗](explorer.html){ target="_blank" }*
 
 From left to right,
 
