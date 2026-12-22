@@ -139,4 +139,4 @@ Production engines like vLLM and SGLang go much deeper — quantization, specula
 
 **Code:** [github.com/elvern18/inference-ladder](https://github.com/elvern18/inference-ladder)
 
-**Next section:** [2. Paged KV Cache](02-paged-kv-cache.md) *(coming soon)*
+**Next section:** [2. Paged KV Cache](02-paged-kv-cache.md)
