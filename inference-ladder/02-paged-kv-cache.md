@@ -1,8 +1,8 @@
 ---
-title: 2. Paged KV Cache
+title: Paged KV Cache
 ---
 
-# LLM Inference Engine From Scratch: Paged KV Cache
+# Paged KV Cache
 
 ## Introduction
 
