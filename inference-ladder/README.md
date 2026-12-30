@@ -13,7 +13,7 @@ Building a paged LLM inference engine (`Qwen/Qwen3-0.6B`, BF16) from scratch in 
 | ---: | --- | --- |
 | 1 | [Introduction: Architecture, Roofline & Results](01-introduction.md) | Published |
 | 2 | [Paged KV Cache](02-paged-kv-cache.md) | Published |
-| 3 | [Continuous Batching & Chunked Prefill](03-scheduling-and-packing.md) | Coming soon |
+| 3 | [Continuous Batching & Chunked Prefill](03-scheduling-and-packing.md) | Published |
 | 4 | [Prefix Caching](04-prefix-caching.md) | Coming soon |
 | 5 | [Triton Paged Attention](05-triton-paged-attention.md) | Coming soon |
 | 6 | [CUDA Graphs](06-cuda-graphs.md) | Coming soon |
