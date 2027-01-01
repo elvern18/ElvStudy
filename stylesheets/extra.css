@@ -1,0 +1,8 @@
+/* Widen Material for MkDocs container so technical diagrams read clearly inline. */
+.md-grid {
+  max-width: 1520px;
+}
+
+.md-typeset img {
+  border-radius: 6px;
+}
