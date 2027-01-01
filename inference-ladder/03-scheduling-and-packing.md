@@ -110,4 +110,4 @@ Hope this helps !
 - **Explorer:** [elvern18.github.io/ElvStudy/inference-ladder/explorer/](https://elvern18.github.io/ElvStudy/inference-ladder/explorer/){ target="_blank" }
 - **Code:** [github.com/elvern18/inference-ladder](https://github.com/elvern18/inference-ladder)
 
-**Next section:** [4. Prefix Caching](04-prefix-caching.md) *(coming soon)*
+**Next section:** [4. Prefix Caching](04-prefix-caching.md)
